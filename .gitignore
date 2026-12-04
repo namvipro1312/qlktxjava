@@ -1,0 +1,33 @@
+# C# / .NET (ktx reference project)
+**/bin/
+**/obj/
+/artifacts/
+.vs/
+*.user
+*.suo
+appsettings.Development.json
+wwwroot/lib/
+
+# Java / Maven / Gradle / IDEs
+target/
+build/
+out/
+.gradle/
+*.class
+*.jar
+*.war
+*.ear
+.settings/
+.project
+.classpath
+.factorypath
+
+# Editors & Tools
+.vscode/
+.idea/
+*.iml
+.agents/
+.impeccable/
+_doc_review/
+MinhChung_Trello/
+*.log

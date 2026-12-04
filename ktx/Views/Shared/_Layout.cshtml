@@ -1,0 +1,266 @@
+@functions {
+    public static string GetTablerIcon(string key) => key switch
+    {
+        "" => "ti-home",
+        "registrations" => "ti-pencil-plus",
+        "contracts" => "ti-file-certificate",
+        "rooms" => "ti-bed",
+        "buildings" => "ti-building",
+        "services" => "ti-sparkles",
+        "repairs" => "ti-tools",
+        "rules" => "ti-book",
+        "guests" => "ti-users-group",
+        "assets" => "ti-box",
+        "meters" => "ti-gauge",
+        "utilities" => "ti-bolt",
+        "violations" => "ti-alert-triangle",
+        "payments" => "ti-receipt-2",
+        "deposits" => "ti-wallet",
+        "refunds" => "ti-receipt-refund",
+        "reports" => "ti-chart-bar",
+        "notifications" => "ti-bell",
+        "users" => "ti-user-cog",
+        _ => "ti-circle"
+    };
+}
+@{
+    var isStudent = User.IsInRole("student");
+    var isAdmin = !isStudent;
+    var active = ViewData["ActiveSection"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var nav = isStudent
+        ? new (string Key, string Label, string Group)[]
+        {
+            ("", "Bảng theo dõi tiến trình", "Cổng thông tin Nội trú"),
+            ("registrations", "Đăng ký & Đề nghị đổi phòng", "Cổng thông tin Nội trú"),
+            ("contracts", "Hợp đồng Lưu trú Điện tử", "Cổng thông tin Nội trú"),
+            ("rooms", "Tra cứu Không gian Buồng phòng", "Cổng thông tin Nội trú"),
+            ("repairs", "Báo hỏng & Yêu cầu Bảo trì", "Dịch vụ & Tiện ích"),
+            ("services", "Đăng ký Dịch vụ Nội trú", "Dịch vụ & Tiện ích"),
+            ("rules", "Quy chế & Nội quy KTX", "Dịch vụ & Tiện ích"),
+            ("payments", "Hóa đơn & Cổng VietQR", "Tài chính & Thanh toán"),
+            ("deposits", "Tra cứu Ký quỹ Tiền cọc", "Tài chính & Thanh toán"),
+            ("notifications", "Thông báo từ Ban Quản lý", "Thông tin & Kỷ luật"),
+            ("violations", "Lịch sử Chấp hành Kỷ luật", "Thông tin & Kỷ luật")
+        }
+        : new (string Key, string Label, string Group)[]
+        {
+            ("", "Bảng điều hành tổng quan", "Điều hành & Lưu trú"),
+            ("registrations", "Thẩm định & Phân bổ Chỗ ở", "Điều hành & Lưu trú"),
+            ("contracts", "Hợp đồng & Bàn giao Buồng phòng", "Điều hành & Lưu trú"),
+            ("rooms", "Sơ đồ Buồng phòng & Giường", "Không gian & Hạ tầng"),
+            ("buildings", "Danh mục Tòa nhà KTX", "Không gian & Hạ tầng"),
+            ("assets", "Kiểm kê Tài sản & Thiết bị", "Không gian & Hạ tầng"),
+            ("meters", "Đồng hồ Đo kiểm Điện nước", "Không gian & Hạ tầng"),
+            ("services", "Định mức Gói Dịch vụ", "Vận hành & Kỹ thuật"),
+            ("repairs", "Quản lý Bảo trì Kỹ thuật", "Vận hành & Kỹ thuật"),
+            ("rules", "Quy chế & Nội quy KTX", "Vận hành & Kỹ thuật"),
+            ("utilities", "Đo kiểm & Phân bổ Năng lượng", "Tài chính & Quyết toán"),
+            ("payments", "Sổ cái Hóa đơn & Thu phí", "Tài chính & Quyết toán"),
+            ("deposits", "Quản lý Ký quỹ Tiền cọc", "Tài chính & Quyết toán"),
+            ("reports", "Báo cáo Quản trị & Chỉ số KPI", "Tài chính & Quyết toán"),
+            ("violations", "Hồ sơ Giám sát Kỷ luật", "Hệ thống & An toàn"),
+            ("notifications", "Trung tâm Thông báo", "Hệ thống & An toàn"),
+            ("users", "Xác thực & Phân quyền RBAC", "Hệ thống & An toàn")
+        };
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e293b" />
+    <title>@(ViewData["Title"] ?? "Ký túc xá") · Quản lý Nội trú</title>
+
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@@tabler/core@1.0.0-beta20/dist/css/tabler.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@@tabler/icons-webfont@latest/tabler-icons.min.css" />
+
+    
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="@(User.Identity?.IsAuthenticated == true ? "layout-fluid" : "d-flex flex-column bg-white")">
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="page">
+        
+        <aside class="navbar navbar-vertical navbar-expand-lg navbar-dark bg-dark border-end-0">
+            <div class="container-fluid">
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu" aria-controls="sidebar-menu" aria-expanded="false" aria-label="Bật/tắt thanh điều hướng">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                
+                <h1 class="navbar-brand navbar-brand-autodark py-2 my-0">
+                    <a asp-controller="Dormitory" asp-action="Index" class="d-flex align-items-center text-decoration-none text-white">
+                        <span class="avatar avatar-sm bg-primary text-white rounded me-2">
+                            <i class="ti ti-building-community fs-2"></i>
+                        </span>
+                        <span class="d-flex flex-column text-start">
+                            <strong class="fs-3 fw-bold text-white tracking-wide">QUẢN LÝ NỘI TRÚ</strong>
+                            <small class="text-white-50 fs-6">Ký túc xá Đại học</small>
+                        </span>
+                    </a>
+                </h1>
+
+                
+                <div class="navbar-nav flex-row d-lg-none">
+                    <div class="nav-item">
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                            <button type="submit" class="btn btn-outline-light btn-sm px-2" title="Đăng xuất">
+                                <i class="ti ti-logout fs-2"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                
+                <div class="collapse navbar-collapse" id="sidebar-menu">
+                    
+                    <div class="px-3 py-2 my-2 rounded bg-dark-lt border border-white-10 d-flex align-items-center justify-content-between">
+                        <span class="badge @(isStudent ? "bg-cyan-lt text-cyan" : "bg-primary-lt text-primary") fw-medium">
+                            @(isStudent ? "Sinh viên Nội trú" : "Ban Quản trị KTX")
+                        </span>
+                        <span class="badge bg-secondary-lt text-white-50">CS-HN</span>
+                    </div>
+
+                    
+                    <ul class="navbar-nav pt-lg-2">
+                        @foreach (var group in nav.GroupBy(x => x.Group))
+                        {
+                            var visible = group.ToList();
+                            if (visible.Count == 0) { continue; }
+
+                            <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6 tracking-wider">
+                                @group.Key
+                            </li>
+
+                            @foreach (var item in visible)
+                            {
+                                var href = string.IsNullOrEmpty(item.Key) ? Url.Action("Index", "Dormitory") : Url.Action("Workspace", "Dormitory", new { section = item.Key });
+                                var isCurrent = active == item.Key && (item.Key.Length > 0 || currentAction == "Index");
+                                <li class="nav-item @(isCurrent ? "active" : "")">
+                                    <a class="nav-link py-2 @(isCurrent ? "active fw-bold text-white" : "text-white")" href="@href">
+                                        <span class="nav-link-icon d-inline-block me-2">
+                                            <i class="ti @GetTablerIcon(item.Key) fs-2"></i>
+                                        </span>
+                                        <span class="nav-link-title">@item.Label</span>
+                                    </a>
+                                </li>
+                            }
+                        }
+                    </ul>
+
+                    
+                    <div class="mt-auto pt-3 border-top border-white-10">
+                        <div class="d-flex align-items-center p-2 rounded bg-dark-lt">
+                            <span class="avatar avatar-sm bg-primary text-white rounded-circle me-2 fw-bold">
+                                @(User.Identity?.Name?.Split(' ').LastOrDefault()?.FirstOrDefault() ?? 'Q')
+                            </span>
+                            <div class="flex-fill text-truncate me-2">
+                                <div class="text-white text-truncate fw-medium fs-5">@User.Identity?.Name</div>
+                                <div class="text-white-50 fs-6">@(isStudent ? "Sinh viên Nội trú" : "Cán bộ Quản trị KTX")</div>
+                            </div>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                <button type="submit" class="btn btn-icon btn-ghost-light btn-sm text-white-50" title="Đăng xuất" aria-label="Đăng xuất">
+                                    <i class="ti ti-logout fs-2"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        
+        <div class="page-wrapper">
+            
+            <header class="navbar navbar-expand-md d-none d-lg-flex d-print-none border-bottom bg-white sticky-top py-2">
+                <div class="container-xl">
+                    
+                    <div class="d-flex align-items-center">
+                        <span class="text-muted fs-5 me-2">Ký túc xá</span>
+                        <span class="text-muted me-2">/</span>
+                        <span class="fw-bold text-dark fs-4">@(string.IsNullOrWhiteSpace(ViewData["Title"]?.ToString()) ? "Tổng quan" : ViewData["Title"])</span>
+                    </div>
+
+                    
+                    <div class="navbar-nav flex-row order-md-last ms-auto align-items-center">
+                        
+                        <div class="me-3">
+                            <span class="badge bg-light text-secondary border px-3 py-2 fw-normal fs-6">
+                                <i class="ti ti-calendar me-1"></i>
+                                @DateTime.Today.ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"))
+                            </span>
+                        </div>
+
+                        
+                        <div class="d-flex align-items-center me-3">
+                            <span class="avatar avatar-sm bg-primary-lt text-primary rounded-circle fw-bold me-2">
+                                @(User.Identity?.Name?.Split(' ').LastOrDefault()?.FirstOrDefault() ?? 'Q')
+                            </span>
+                            <div class="d-flex flex-column">
+                                <span class="fw-semibold text-dark fs-5 leading-1">@User.Identity?.Name</span>
+                                <small class="text-muted fs-6">@(isStudent ? "Sinh viên" : "Quản trị viên")</small>
+                            </div>
+                        </div>
+
+                        
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm" title="Đăng xuất khỏi hệ thống">
+                                <i class="ti ti-logout me-1"></i> Đăng xuất
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+
+            
+            <div class="page-body my-3">
+                <div class="container-xl">
+                    
+                    @if (TempData["Notice"] is string notice)
+                    {
+                        <div class="alert alert-success alert-dismissible fade show shadow-sm mb-3" role="alert">
+                            <div class="d-flex align-items-center">
+                                <i class="ti ti-circle-check fs-1 text-success me-2"></i>
+                                <div>@notice</div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                        </div>
+                    }
+                    @if (TempData["Error"] is string error)
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert">
+                            <div class="d-flex align-items-center">
+                                <i class="ti ti-alert-triangle fs-1 text-danger me-2"></i>
+                                <div>@error</div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                        </div>
+                    }
+
+                    
+                    @RenderBody()
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @RenderBody()
+}
+
+<script src="https://cdn.jsdelivr.net/npm/@@tabler/core@1.0.0-beta20/dist/js/tabler.min.js" defer></script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true" defer></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

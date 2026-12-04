@@ -1,0 +1,2750 @@
+@model ModuleViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["ActiveSection"] = Model.Section;
+    var isAdmin = !User.IsInRole("student");
+}
+
+<div class="page-header d-print-none mb-4">
+    <div class="row g-2 align-items-center">
+        <div class="col">
+            <h2 class="page-title text-dark fw-bold mb-1">@Model.Title</h2>
+            <p class="text-muted mb-0">@Model.Description</p>
+        </div>
+        <div class="col-auto ms-auto d-print-none">
+            <div class="btn-list">
+                <span class="badge bg-secondary-lt fs-6 align-self-center py-2 px-3">
+                    <i class="ti ti-database me-1"></i> @Model.CountLabel
+                </span>
+                @if (Model.FormTitle is not null)
+                {
+                    <a class="btn btn-primary shadow-sm" href="#create-form">
+                        <i class="ti ti-plus me-1"></i> @Model.FormTitle
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Section == "rooms" && Model.RoomGroups.Count > 0)
+{
+    var grandTotalRooms = Model.RoomGroups.Sum(b => b.Floors.Sum(f => f.Rooms.Count));
+    var grandTotalBeds = Model.RoomGroups.Sum(b => b.Floors.Sum(f => f.Rooms.Sum(r => r.Capacity)));
+    var grandAvailBeds = Model.RoomGroups.Sum(b => b.Floors.Sum(f => f.Rooms.Sum(r => r.AvailableBeds)));
+    var grandOccBeds = grandTotalBeds - grandAvailBeds;
+    var occPercent = grandTotalBeds > 0 ? (int)Math.Round((double)grandOccBeds * 100 / grandTotalBeds) : 0;
+
+    
+    <div class="row row-cards g-2 mb-3">
+        <div class="col-6 col-md-3">
+            <div class="card card-sm shadow-sm border-0 border-start border-3 border-primary">
+                <div class="card-body p-2 px-3">
+                    <div class="text-muted fs-6">Tổng số phòng KTX</div>
+                    <div class="h3 mb-0 fw-bold text-dark">@grandTotalRooms <small class="text-muted font-weight-normal fs-6">phòng</small></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card card-sm shadow-sm border-0 border-start border-3 border-success">
+                <div class="card-body p-2 px-3">
+                    <div class="text-muted fs-6">Giường còn trống</div>
+                    <div class="h3 mb-0 fw-bold text-success">@grandAvailBeds <small class="text-muted font-weight-normal fs-6">chỗ sẵn sàng</small></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card card-sm shadow-sm border-0 border-start border-3 border-info">
+                <div class="card-body p-2 px-3">
+                    <div class="text-muted fs-6">Sinh viên đang ở</div>
+                    <div class="h3 mb-0 fw-bold text-info">@grandOccBeds <small class="text-muted font-weight-normal fs-6">/@grandTotalBeds chỗ</small></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card card-sm shadow-sm border-0 border-start border-3 border-warning">
+                <div class="card-body p-2 px-3">
+                    <div class="text-muted fs-6">Tỷ lệ lấp đầy KTX</div>
+                    <div class="h3 mb-0 fw-bold text-warning">@occPercent% <small class="text-muted font-weight-normal fs-6">công suất</small></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-body p-3">
+            <div class="row g-2 align-items-center">
+                
+                <div class="col-12 col-lg-auto">
+                    <div class="btn-group btn-group-sm w-100" role="group" id="bldgFilterGroup">
+                        <button type="button" class="btn btn-outline-primary active" data-bldg-filter="all">
+                            <i class="ti ti-building me-1"></i> Tất cả tòa (@grandTotalRooms)
+                        </button>
+                        @foreach (var building in Model.RoomGroups)
+                        {
+                            var bldgCount = building.Floors.Sum(f => f.Rooms.Count);
+                            <button type="button" class="btn btn-outline-primary" data-bldg-filter="@building.BuildingCode">
+                                Tòa @building.BuildingCode (@bldgCount)
+                            </button>
+                        }
+                    </div>
+                </div>
+
+                
+                <div class="col-6 col-sm-4 col-lg-auto">
+                    <select class="form-select form-select-sm" id="floorFilterSelect">
+                        <option value="all">-- Tất cả các tầng --</option>
+                        <option value="1">Tầng 1</option>
+                        <option value="2">Tầng 2</option>
+                        <option value="3">Tầng 3</option>
+                        <option value="4">Tầng 4</option>
+                    </select>
+                </div>
+
+                
+                <div class="col-6 col-sm-4 col-lg-auto">
+                    <select class="form-select form-select-sm" id="statusFilterSelect">
+                        <option value="all">-- Tất cả trạng thái --</option>
+                        <option value="avail">🟢 Còn chỗ trống</option>
+                        <option value="full">⚫ Đã kín chỗ</option>
+                        <option value="maint">🟠 Đang bảo trì</option>
+                    </select>
+                </div>
+
+                
+                <div class="col-12 col-sm-4 col-lg">
+                    <div class="input-icon">
+                        <span class="input-icon-addon"><i class="ti ti-search fs-3"></i></span>
+                        <input type="search" class="form-control form-control-sm" id="roomSearchInput" placeholder="Tìm số phòng (VD: 101, A-203, B-301)..." autocomplete="off" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div id="roomFilterEmptyState" class="card shadow-sm border-0 text-center py-5 mb-3" style="display:none;">
+        <div class="card-body">
+            <i class="ti ti-search-off fs-1 text-muted d-block mb-2"></i>
+            <h4 class="fw-bold text-dark">Không tìm thấy phòng nào phù hợp</h4>
+            <p class="text-muted mb-3">Vui lòng thử chọn tòa nhà, tầng hoặc điều kiện lọc trạng thái khác.</p>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetRoomFilters()">
+                <i class="ti ti-refresh me-1"></i> Đặt lại bộ lọc
+            </button>
+        </div>
+    </div>
+
+    
+    <div id="roomsContainer">
+        @foreach (var building in Model.RoomGroups)
+        {
+            var isBuildingA = building.BuildingCode == "A";
+            var buildingSubtitle = isBuildingA ? "Khu Nam · Phòng dành cho Nam sinh viên" : "Khu Nữ · Phòng dành cho Nữ sinh viên";
+            var bldgTotalRooms = building.Floors.Sum(f => f.Rooms.Count);
+            var bldgAvail = building.Floors.Sum(f => f.Rooms.Sum(r => r.AvailableBeds));
+            var bldgCap = building.Floors.Sum(f => f.Rooms.Sum(r => r.Capacity));
+
+            <div class="card shadow-sm border-0 mb-4 building-block" data-bldg-code="@building.BuildingCode">
+                <div class="card-header bg-white py-2 d-flex flex-wrap justify-content-between align-items-center">
+                    <div class="d-flex align-items-center">
+                        <span class="badge @(isBuildingA ? "bg-primary" : "bg-teal") text-white me-2 fs-5 fw-bold px-2 py-1">
+                            TÒA @building.BuildingCode
+                        </span>
+                        <div>
+                            <h3 class="card-title fw-bold mb-0 text-dark">@building.BuildingName</h3>
+                            <small class="text-muted">@buildingSubtitle</small>
+                        </div>
+                    </div>
+                    <div class="text-muted fs-6">
+                        <span class="fw-semibold text-dark">@bldgTotalRooms phòng</span> · 
+                        <span class="text-success fw-bold">@bldgAvail/@bldgCap giường trống</span>
+                    </div>
+                </div>
+
+                <div class="card-body p-3">
+                    @foreach (var floor in building.Floors)
+                    {
+                        <div class="floor-block mb-3" data-floor-number="@floor.FloorNumber">
+                            
+                            <div class="d-flex align-items-center mb-2">
+                                <span class="badge bg-dark text-white px-2 py-1 fs-6 me-2">
+                                    <i class="ti ti-stairs me-1"></i> TẦNG @floor.FloorNumber
+                                </span>
+                                <div class="border-bottom flex-fill"></div>
+                            </div>
+
+                            
+                            <div class="row row-cards g-2">
+                                @foreach (var room in floor.Rooms)
+                                {
+                                    var isMaintenance = room.Status == "maintenance";
+                                    var isFull = room.AvailableBeds == 0 || room.Status == "full";
+                                    var statusKey = isMaintenance ? "maint" : isFull ? "full" : "avail";
+                                    var borderClass = isMaintenance ? "border-warning bg-warning-lt" : isFull ? "border-secondary-subtle bg-light opacity-90" : "border-success-subtle bg-white";
+
+                                    <div class="col-6 col-sm-4 col-md-3 col-lg-2 room-card-col" 
+                                         data-room-item 
+                                         data-bldg="@building.BuildingCode" 
+                                         data-floor="@floor.FloorNumber" 
+                                         data-status="@statusKey" 
+                                         data-room-num="@room.RoomNumber.ToLowerInvariant()">
+                                        <div class="card card-sm shadow-none border @borderClass h-100">
+                                            <div class="card-body p-2 d-flex flex-column justify-content-between">
+                                                
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                    <strong class="fs-4 text-dark">@room.RoomNumber</strong>
+                                                    @if (isMaintenance)
+                                                    {
+                                                        <span class="badge bg-warning text-white px-2 py-0 fs-6" title="Phòng đang trong trạng thái bảo trì kỹ thuật (Admin điều phối thủ công)">
+                                                            <i class="ti ti-tool me-1"></i>Bảo trì
+                                                        </span>
+                                                    }
+                                                    else if (isFull)
+                                                    {
+                                                        <span class="badge bg-secondary text-white px-2 py-0 fs-6" title="Phòng đã đủ @room.Capacity/@room.Capacity người - Hệ thống tự động đóng cửa">
+                                                            <i class="ti ti-lock me-1"></i>Đã đầy (Đóng)
+                                                        </span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-success text-white px-2 py-0 fs-6" title="Phòng đang mở - Còn @room.AvailableBeds chỗ trống sẵn sàng đón sinh viên">
+                                                            <i class="ti ti-door-enter me-1"></i>@room.AvailableBeds/@room.Capacity trống
+                                                        </span>
+                                                    }
+                                                </div>
+
+                                                
+                                                <div class="text-muted fs-6 mb-1 text-truncate" title="@room.RoomType">
+                                                    <i class="ti ti-users me-1 fs-6"></i> @room.RoomType
+                                                </div>
+                                                <div class="text-primary fw-semibold fs-6 mb-2">
+                                                    @room.MonthlyPrice.ToString("N0") đ<small class="text-muted font-weight-normal">/tháng</small>
+                                                </div>
+
+                                                
+                                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                                    @foreach (var bed in room.Beds)
+                                                    {
+                                                        var isBedAvail = bed.Status == "available";
+                                                        <span class="badge @(isBedAvail ? "bg-success text-white" : "bg-light text-muted border") px-1 py-0 fs-6"
+                                                              title="Giường @bed.BedNumber: @(isBedAvail ? "Còn trống" : "Đã có người ở")">
+                                                            <i class="ti ti-bed fs-6"></i> @bed.BedNumber
+                                                        </span>
+                                                    }
+                                                </div>
+
+                                                
+                                                <button type="button" class="btn btn-outline-primary btn-sm w-100 py-1 fs-6 mb-2 text-truncate" 
+                                                        onclick='showRoom2DBlueprint("@room.RoomNumber", "@room.RoomType", "@room.MonthlyPrice.ToString("N0")", "@room.GenderTarget", "@string.Join(",", room.Amenities)", @Html.Raw(System.Text.Json.JsonSerializer.Serialize(room.Beds)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(room.Students)))'>
+                                                    <i class="ti ti-layout-grid me-1"></i> Sơ đồ 2D phòng
+                                                </button>
+
+                                                
+                                                <div class="mt-auto pt-1 border-top border-secondary-subtle">
+                                                    @if (isAdmin)
+                                                    {
+                                                        <button type="button" class="btn btn-sm btn-outline-secondary w-100 mb-1 py-1 fs-6" 
+                                                                onclick="openEditRoomModal('@room.Id', '@room.RoomNumber', '@room.Capacity', '@Convert.ToInt64(room.MonthlyPrice)', '@room.RoomType')">
+                                                            <i class="ti ti-pencil me-1"></i> Sửa cấu hình phòng
+                                                        </button>
+                                                        
+                                                        <div class="room-status-grid mt-2" role="group" aria-label="Thao tác trạng thái phòng">
+                                                            
+                                                            <form asp-controller="Dormitory" asp-action="Process" method="post" class="m-0 flex-fill"
+                                                                  onsubmit="return confirm('Xác nhận đóng cửa phòng @room.RoomNumber (tạm ngưng tiếp nhận)?');">
+                                                                <input type="hidden" name="section" value="rooms" />
+                                                                <input type="hidden" name="id" value="@room.Id" />
+                                                                <input type="hidden" name="operation" value="room-close" />
+                                                                <button type="submit"
+                                                                        class="btn btn-sm w-100 room-status-btn @(isFull && !isMaintenance ? "btn-secondary text-white active shadow-sm" : "btn-outline-secondary")"
+                                                                        title="Đóng phòng (Tạm ngưng tiếp nhận / Kín chỗ)"
+                                                                        data-bs-toggle="tooltip">
+                                                                    <i class="ti ti-lock fs-3"></i>
+                                                                </button>
+                                                            </form>
+
+                                                            
+                                                            <form asp-controller="Dormitory" asp-action="Process" method="post" class="m-0 flex-fill"
+                                                                  onsubmit="return confirm('Xác nhận mở phòng @room.RoomNumber để tiếp nhận sinh viên?');">
+                                                                <input type="hidden" name="section" value="rooms" />
+                                                                <input type="hidden" name="id" value="@room.Id" />
+                                                                <input type="hidden" name="operation" value="room-open" />
+                                                                <button type="submit"
+                                                                        class="btn btn-sm w-100 room-status-btn @(!isMaintenance && !isFull ? "btn-success text-white active shadow-sm" : "btn-outline-success")"
+                                                                        title="Mở phòng (Sẵn sàng tiếp nhận)"
+                                                                        data-bs-toggle="tooltip">
+                                                                    <i class="ti ti-door-enter fs-3"></i>
+                                                                </button>
+                                                            </form>
+
+                                                            
+                                                            <form asp-controller="Dormitory" asp-action="Process" method="post" class="m-0 flex-fill"
+                                                                  onsubmit="return confirm('Xác nhận đưa phòng @room.RoomNumber vào trạng thái bảo trì kỹ thuật (thao tác thủ công)?');">
+                                                                <input type="hidden" name="section" value="rooms" />
+                                                                <input type="hidden" name="id" value="@room.Id" />
+                                                                <input type="hidden" name="operation" value="room-maintenance" />
+                                                                <button type="submit"
+                                                                        class="btn btn-sm w-100 room-status-btn @(isMaintenance ? "btn-warning text-white active shadow-sm" : "btn-outline-warning")"
+                                                                        title="Bảo trì kỹ thuật (Thao tác thủ công)"
+                                                                        data-bs-toggle="tooltip">
+                                                                    <i class="ti ti-tool fs-3"></i>
+                                                                </button>
+                                                            </form>
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        
+                                                        <div class="room-status-grid mt-2" role="group" aria-label="Tình trạng phòng">
+                                                            <div class="room-status-indicator @(isFull && !isMaintenance ? "status-active-closed" : "status-inactive")"
+                                                                 title="Đã kín chỗ / Tạm đóng">
+                                                                <i class="ti ti-lock fs-4"></i>
+                                                            </div>
+                                                            <div class="room-status-indicator @(!isMaintenance && !isFull ? "status-active-open" : "status-inactive")"
+                                                                 title="Đang mở / Còn chỗ">
+                                                                <i class="ti ti-door-enter fs-4"></i>
+                                                            </div>
+                                                            <div class="room-status-indicator @(isMaintenance ? "status-active-maint" : "status-inactive")"
+                                                                 title="Đang bảo trì">
+                                                                <i class="ti ti-tool fs-4"></i>
+                                                            </div>
+                                                        </div>
+                                                        @if (!isMaintenance && !isFull)
+                                                        {
+                                                            <a href="/Dormitory/Workspace?section=registrations#create-form" class="btn btn-primary btn-sm w-100 py-1 fs-6 mt-2 text-truncate" title="Đăng ký giữ chỗ phòng này">
+                                                                <i class="ti ti-pencil me-1"></i> Đăng ký phòng
+                                                            </a>
+                                                        }
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            let activeBldg = "all";
+            const bldgButtons = document.querySelectorAll("#bldgFilterGroup [data-bldg-filter]");
+            const floorSelect = document.getElementById("floorFilterSelect");
+            const statusSelect = document.getElementById("statusFilterSelect");
+            const searchInput = document.getElementById("roomSearchInput");
+            const roomCards = document.querySelectorAll("[data-room-item]");
+            const floorBlocks = document.querySelectorAll(".floor-block");
+            const bldgBlocks = document.querySelectorAll(".building-block");
+            const emptyState = document.getElementById("roomFilterEmptyState");
+
+            function applyFilters() {
+                const query = (searchInput.value || "").trim().toLowerCase();
+                const floorVal = floorSelect.value;
+                const statusVal = statusSelect.value;
+                let totalVisible = 0;
+
+                roomCards.forEach(card => {
+                    const bldg = card.getAttribute("data-bldg");
+                    const floor = card.getAttribute("data-floor");
+                    const status = card.getAttribute("data-status");
+                    const roomNum = card.getAttribute("data-room-num") || "";
+
+                    const matchBldg = activeBldg === "all" || bldg === activeBldg;
+                    const matchFloor = floorVal === "all" || floor === floorVal;
+                    const matchStatus = statusVal === "all" || status === statusVal;
+                    const matchQuery = !query || roomNum.includes(query);
+
+                    const isVisible = matchBldg && matchFloor && matchStatus && matchQuery;
+                    card.style.display = isVisible ? "" : "none";
+                    if (isVisible) totalVisible++;
+                });
+
+                // Update floor block visibility
+                floorBlocks.forEach(fb => {
+                    const visibleInFloor = fb.querySelectorAll("[data-room-item]:not([style*='display: none'])").length;
+                    fb.style.display = visibleInFloor > 0 ? "" : "none";
+                });
+
+                // Update building block visibility
+                bldgBlocks.forEach(bb => {
+                    const visibleInBldg = bb.querySelectorAll("[data-room-item]:not([style*='display: none'])").length;
+                    bb.style.display = visibleInBldg > 0 ? "" : "none";
+                });
+
+                // Show/hide empty state
+                if (emptyState) {
+                    emptyState.style.display = totalVisible === 0 ? "block" : "none";
+                }
+            }
+
+            bldgButtons.forEach(btn => {
+                btn.addEventListener("click", function () {
+                    bldgButtons.forEach(b => b.classList.remove("active"));
+                    this.classList.add("active");
+                    activeBldg = this.getAttribute("data-bldg-filter");
+                    applyFilters();
+                });
+            });
+
+            floorSelect?.addEventListener("change", applyFilters);
+            statusSelect?.addEventListener("change", applyFilters);
+            searchInput?.addEventListener("input", applyFilters);
+
+            window.resetRoomFilters = function () {
+                activeBldg = "all";
+                bldgButtons.forEach(b => {
+                    b.classList.toggle("active", b.getAttribute("data-bldg-filter") === "all");
+                });
+                if (floorSelect) floorSelect.value = "all";
+                if (statusSelect) statusSelect.value = "all";
+                if (searchInput) searchInput.value = "";
+                applyFilters();
+            };
+        });
+    </script>
+}
+
+@if (Model.Section == "registrations")
+{
+    @if (Model.RegistrationStats is not null)
+    {
+        
+        <div class="row row-cards g-2 mb-4">
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-sm shadow-sm border-0 border-start border-3 border-secondary h-100">
+                    <div class="card-body p-2 px-3">
+                        <div class="text-muted fs-6">Tổng hồ sơ</div>
+                        <div class="h2 mb-0 fw-bold text-dark">@Model.RegistrationStats.TotalCount</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-sm shadow-sm border-0 border-start border-3 border-warning h-100">
+                    <div class="card-body p-2 px-3">
+                        <div class="text-muted fs-6">Chờ xét duyệt</div>
+                        <div class="h2 mb-0 fw-bold text-warning">@Model.RegistrationStats.PendingCount</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-sm shadow-sm border-0 border-start border-3 border-info h-100">
+                    <div class="card-body p-2 px-3">
+                        <div class="text-muted fs-6">Cần bổ sung</div>
+                        <div class="h2 mb-0 fw-bold text-info">@Model.RegistrationStats.NeedsInfoCount</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-sm shadow-sm border-0 border-start border-3 border-purple h-100">
+                    <div class="card-body p-2 px-3">
+                        <div class="text-muted fs-6">Danh sách chờ</div>
+                        <div class="h2 mb-0 fw-bold text-purple">@Model.RegistrationStats.WaitingListCount</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-sm shadow-sm border-0 border-start border-3 border-success h-100">
+                    <div class="card-body p-2 px-3">
+                        <div class="text-muted fs-6">Đã duyệt (48h/HĐ)</div>
+                        <div class="h2 mb-0 fw-bold text-success">@Model.RegistrationStats.ContractedCount</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-sm-4 col-lg-2">
+                <div class="card card-sm shadow-sm border-0 border-start border-3 border-danger h-100">
+                    <div class="card-body p-2 px-3">
+                        <div class="text-muted fs-6">Từ chối / Hủy</div>
+                        <div class="h2 mb-0 fw-bold text-danger">@Model.RegistrationStats.RejectedCount</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    
+    @if (User.IsInRole("student") && !isAdmin)
+    {
+        @if (!string.IsNullOrEmpty(Model.CurrentResidentInfo))
+        {
+            <div class="card shadow-sm border mb-4 rounded-3 border-start border-4 border-info">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center">
+                            <span class="avatar avatar-lg bg-info-lt text-info rounded-circle me-3"><i class="ti ti-bed fs-1"></i></span>
+                            <div>
+                                <div class="badge bg-success-lt text-success mb-1 fw-bold">ĐANG LƯU TRÚ</div>
+                                <h3 class="fw-bold fs-2 text-dark mb-1">@Model.CurrentResidentInfo</h3>
+                                <p class="text-muted mb-0 fs-5">Mỗi sinh viên lưu trú <strong>1 phòng</strong>. Bạn có thể gửi <strong>Đơn đề nghị đổi phòng</strong> khi cần chuyển chỗ ở.</p>
+                            </div>
+                        </div>
+                        @if (Model.CanRequestRoomTransfer)
+                        {
+                            <a href="#create-form" class="btn btn-info px-3 py-2 fw-bold shadow-sm">
+                                <i class="ti ti-arrows-exchange me-1"></i> Đăng ký đổi phòng
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        var myReg = Model.Registrations.FirstOrDefault();
+        if (myReg is null && string.IsNullOrEmpty(Model.CurrentResidentInfo))
+        {
+            <div class="card shadow-sm border mb-4 rounded-3">
+                <div class="card-body text-center py-5">
+                    <i class="ti ti-notes fs-1 text-muted d-block mb-3"></i>
+                    <h3 class="fw-bold text-dark">Bạn chưa nộp đơn đăng ký phòng ký túc xá</h3>
+                    <p class="text-muted mb-4">Hãy hoàn thành biểu mẫu đăng ký bên dưới để được Ban Quản lý xét duyệt chỗ ở.</p>
+                    <a href="#create-form" class="btn btn-primary shadow-sm">
+                        <i class="ti ti-pencil me-1"></i> Điền đơn đăng ký ngay
+                    </a>
+                </div>
+            </div>
+        }
+        else if (myReg is not null)
+        {
+            var isTransfer = myReg.Note?.Contains("[Yêu cầu đổi phòng") == true;
+            <div class="card shadow-sm border mb-4 rounded-3">
+                <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center border-bottom">
+                    <div>
+                        <h3 class="card-title fw-bold mb-0">
+                            <i class="ti @(isTransfer ? "ti-arrows-exchange text-info" : "ti-file-text text-primary") me-2"></i>
+                            @(isTransfer ? "Đơn đề nghị đổi phòng:" : "Hồ sơ đăng ký nội trú của bạn:") @myReg.RegistrationCode
+                        </h3>
+                        <small class="text-muted">Nộp lúc @myReg.SubmittedAt.ToString("dd/MM/yyyy HH:mm")</small>
+                    </div>
+                    <div>
+                        @{
+                            var regBadge = myReg.Status == "contracted" ? "bg-success-lt text-success"
+                                         : myReg.Status == "pending" ? "bg-warning-lt text-warning"
+                                         : myReg.Status == "rejected" ? "bg-danger-lt text-danger"
+                                         : "bg-secondary-lt text-secondary";
+                        }
+                        <span class="badge @regBadge fs-5 py-2 px-3">@DormitoryController.StatusText(myReg.Status)</span>
+                    </div>
+                </div>
+
+                <div class="card-body p-4">
+                    
+                    <div class="steps steps-counter steps-primary mb-4">
+                        <div class="step-item active">
+                            Nộp hồ sơ
+                            <span class="step-item-description">@myReg.SubmittedAt.ToString("dd/MM")</span>
+                        </div>
+                        <div class="step-item @(myReg.Status != "pending" ? "active" : "")">
+                            Xét duyệt BQL
+                            <span class="step-item-description">@(myReg.Status == "pending" ? "Đang chờ" : myReg.Status == "contracted" ? "Đạt" : "Từ chối")</span>
+                        </div>
+                        <div class="step-item @(myReg.Status == "contracted" ? "active" : "")">
+                            Xếp phòng & Lập HĐ
+                            <span class="step-item-description">@(myReg.Status == "contracted" ? "Đã xếp phòng" : "Chờ duyệt")</span>
+                        </div>
+                        <div class="step-item @(myReg.Status == "contracted" && myReg.ContractId.HasValue ? "active" : "")">
+                            Ký & Nhận phòng
+                            <span class="step-item-description">Thủ tục nhận phòng</span>
+                        </div>
+                    </div>
+
+                    
+                    <div class="row g-3 p-3 bg-light rounded mb-4">
+                        <div class="col-sm-6 col-md-3">
+                            <div class="text-muted fs-6">Tòa mong muốn:</div>
+                            <div class="fw-bold text-dark fs-5">@myReg.PreferredBuildingName</div>
+                        </div>
+                        <div class="col-sm-6 col-md-3">
+                            <div class="text-muted fs-6">Loại phòng:</div>
+                            <div class="fw-bold text-dark fs-5">@myReg.PreferredRoomType</div>
+                        </div>
+                        <div class="col-sm-6 col-md-3">
+                            <div class="text-muted fs-6">Thời hạn lưu trú:</div>
+                            <div class="fw-bold text-dark fs-5">@myReg.StartDate.ToString("dd/MM/yyyy") — @myReg.EndDate.ToString("dd/MM/yyyy")</div>
+                        </div>
+                        <div class="col-sm-6 col-md-3">
+                            <div class="text-muted fs-6">Ghi chú & Diện ưu tiên:</div>
+                            <div class="fw-bold text-dark fs-5">@(string.IsNullOrWhiteSpace(myReg.Note) ? "Tiêu chuẩn" : myReg.Note)</div>
+                        </div>
+                    </div>
+
+                    
+                    @if (myReg.Status == "contracted" && !string.IsNullOrWhiteSpace(myReg.AssignedBedInfo))
+                    {
+                        <div class="alert alert-success d-flex align-items-center justify-content-between p-3" role="alert">
+                            <div class="d-flex align-items-center">
+                                <i class="ti ti-party-popper fs-1 text-success me-3"></i>
+                                <div>
+                                    <h4 class="alert-heading mb-1 fw-bold">Chúc mừng! Bạn đã được duyệt phân phòng thành công!</h4>
+                                    <div>Vị trí giường của bạn: <strong class="fs-4">@myReg.AssignedBedInfo</strong></div>
+                                    @if (!string.IsNullOrWhiteSpace(myReg.ReviewComment))
+                                    {
+                                        <div class="mt-1 fst-italic">"Lời nhắn BQL: @myReg.ReviewComment"</div>
+                                    }
+                                </div>
+                            </div>
+                            <a class="btn btn-success" href="/Dormitory/Workspace?section=contracts">
+                                <i class="ti ti-file-text me-1"></i> Xem Hợp đồng & Nộp cọc →
+                            </a>
+                        </div>
+                    }
+                    else if (myReg.Status == "rejected")
+                    {
+                        <div class="alert alert-danger d-flex align-items-center p-3" role="alert">
+                            <i class="ti ti-alert-triangle fs-1 text-danger me-3"></i>
+                            <div>
+                                <h4 class="alert-heading mb-1 fw-bold">Hồ sơ chưa được duyệt</h4>
+                                <div>Lý do: <strong>@(string.IsNullOrWhiteSpace(myReg.ReviewComment) ? "Chưa đáp ứng điều kiện chỉ tiêu đợt này." : myReg.ReviewComment)</strong></div>
+                                <div class="text-muted fs-6 mt-1">Bạn có thể nộp lại đơn đăng ký khác ở biểu mẫu bên dưới.</div>
+                            </div>
+                        </div>
+                    }
+                    else if (myReg.Status == "pending")
+                    {
+                        <div class="d-flex justify-content-between align-items-center pt-2">
+                            <span class="text-muted fs-6">Hồ sơ đang được Ban Quản lý đối soát chỉ tiêu giường. Bạn có thể hủy nếu đổi ý.</span>
+                            <form asp-controller="Dormitory" asp-action="Process" method="post" class="m-0" onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn đăng ký phòng này?');">
+                                <input type="hidden" name="section" value="registrations" />
+                                <input type="hidden" name="id" value="@myReg.Id" />
+                                <input type="hidden" name="operation" value="registration-cancel" />
+                                <button class="btn btn-outline-danger btn-sm" type="submit">
+                                    <i class="ti ti-x me-1"></i> Hủy đơn đăng ký này
+                                </button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+    else
+    {
+        
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h3 class="card-title fw-bold mb-0">
+                            <i class="ti ti-clipboard-check text-primary me-2"></i> Hội đồng xét duyệt hồ sơ & Phân bổ giường KTX
+                        </h3>
+                        <small class="text-muted">Thẩm định minh chứng ưu tiên, đối soát kỷ luật/nợ, xếp phòng tự động theo điểm và kiểm soát hạn chót 48h</small>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        @if (Model.RegistrationStats?.PendingCount > 0)
+                        {
+                            <form asp-controller="Dormitory" asp-action="Process" method="post" class="m-0"
+                                  onsubmit="return confirm('Hệ thống sẽ quét danh sách theo THỨ HẠNG ĐIỂM ƯU TIÊN (từ cao xuống thấp) để tự động phân vào các giường trống phù hợp và khởi tạo hóa đơn 48h. Các hồ sơ vượt chỉ tiêu sẽ chuyển vào Danh sách chờ. Tiếp tục?');">
+                                <input type="hidden" name="section" value="registrations" />
+                                <input type="hidden" name="id" value="0" />
+                                <input type="hidden" name="operation" value="auto-allocate-all" />
+                                <button class="btn btn-warning btn-sm shadow-sm" type="submit" title="Chạy xét duyệt tự động theo điểm">
+                                    <i class="ti ti-bolt me-1"></i> Chạy xét duyệt tự động (@Model.RegistrationStats.PendingCount hồ sơ)
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            
+            <div class="card-body bg-light-subtle border-bottom py-2 px-3">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-3">
+                        <div class="input-icon">
+                            <span class="input-icon-addon"><i class="ti ti-search fs-3"></i></span>
+                            <input type="search" class="form-control form-control-sm" id="regFilterSearch" placeholder="Tìm MSSV, họ tên, SĐT, mã ĐK..." autocomplete="off" />
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select class="form-select form-select-sm" id="regFilterStatus">
+                            <option value="all">-- Tất cả trạng thái --</option>
+                            <option value="pending">⏳ Chờ duyệt (Pending)</option>
+                            <option value="needs_info">⚠️ Cần bổ sung minh chứng</option>
+                            <option value="waiting_list">📋 Danh sách chờ (Waitlist)</option>
+                            <option value="contracted">✅ Đã duyệt (Giữ chỗ 48h/HĐ)</option>
+                            <option value="rejected">❌ Đã từ chối</option>
+                            <option value="cancelled">🚫 Đã hủy / Thu hồi</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select class="form-select form-select-sm" id="regFilterPriority">
+                            <option value="all">-- Mọi diện ưu tiên --</option>
+                            <option value="100">⭐ TB-LS / Chính sách (100đ)</option>
+                            <option value="95">♿ Khuyết tật (95đ)</option>
+                            <option value="90">🏷️ Hộ nghèo/cận nghèo (90đ)</option>
+                            <option value="80">🌊 Vùng sâu/hải đảo (80đ)</option>
+                            <option value="75">🚗 Ngoại tỉnh xa (75đ)</option>
+                            <option value="70">🎓 Tân sinh viên (70đ)</option>
+                            <option value="50">🏠 Tiêu chuẩn (50đ)</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <select class="form-select form-select-sm" id="regFilterRoomType">
+                            <option value="all">-- Mọi loại phòng --</option>
+                            <option value="4 người">Phòng 4 người</option>
+                            <option value="6 người">Phòng 6 người</option>
+                            <option value="8 người">Phòng 8 người</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3 text-end">
+                        <span class="text-muted fs-6" id="regFilterCount">Hiển thị @Model.Registrations.Count hồ sơ</span>
+                    </div>
+                </div>
+            </div>
+
+            @if (!Model.Registrations.Any())
+            {
+                <div class="card-body text-center py-5">
+                    <i class="ti ti-inbox fs-1 text-muted d-block mb-2"></i>
+                    <h3 class="fw-bold text-dark">Chưa có hồ sơ đăng ký phòng nào</h3>
+                    <p class="text-muted mb-0">Khi sinh viên nộp đơn đăng ký chỗ ở, hồ sơ sẽ hiển thị tại đây để Ban quản lý xét duyệt.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table table-hover table-striped align-middle" id="regTable">
+                        <thead>
+                            <tr class="text-muted fs-6">
+                                <th>Mã hồ sơ & Nộp</th>
+                                <th>Thông tin sinh viên</th>
+                                <th>Điểm & Minh chứng</th>
+                                <th>Đối soát lịch sử</th>
+                                <th>Nguyện vọng & Hậu cần</th>
+                                <th>Trạng thái</th>
+                                <th>Phân bổ / Hạn chót</th>
+                                <th class="text-center" style="min-width: 170px;">Thao tác xét duyệt</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var reg in Model.Registrations)
+                            {
+                                var isPending = reg.Status == "pending";
+                                var isNeedsInfo = reg.Status == "needs_info";
+                                var isWaiting = reg.Status == "waiting_list";
+                                var isContracted = reg.Status == "contracted";
+                                var isCanAct = isPending || isNeedsInfo || isWaiting;
+
+                                var statusBadge = isContracted ? "bg-success-lt text-success"
+                                                : isPending ? "bg-warning-lt text-warning"
+                                                : isNeedsInfo ? "bg-info-lt text-info"
+                                                : isWaiting ? "bg-purple-lt text-purple"
+                                                : reg.Status == "rejected" ? "bg-danger-lt text-danger"
+                                                : "bg-secondary-lt text-secondary";
+
+                                var scoreColor = reg.Score >= 90 ? "bg-danger text-white"
+                                               : reg.Score >= 75 ? "bg-warning text-dark"
+                                               : reg.Score >= 65 ? "bg-info text-white"
+                                               : "bg-secondary text-white";
+
+                                <tr class="reg-row"
+                                    data-status="@reg.Status"
+                                    data-score="@reg.Score"
+                                    data-roomtype="@reg.PreferredRoomType"
+                                    data-search="@($"{reg.RegistrationCode} {reg.StudentCode} {reg.StudentName} {reg.Phone} {reg.Faculty}".ToLowerInvariant())">
+                                    <td>
+                                        <strong class="text-dark">@reg.RegistrationCode</strong>
+                                        @if (reg.Note?.Contains("[Yêu cầu đổi phòng") == true)
+                                        {
+                                            <span class="badge bg-purple-lt text-purple ms-1"><i class="ti ti-arrows-exchange me-1"></i>Đổi phòng</span>
+                                        }
+                                        <div class="text-muted fs-6">@reg.SubmittedAt.ToString("dd/MM/yyyy HH:mm")</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold text-dark">@reg.StudentName</div>
+                                        <div class="text-muted fs-6">MSV: <strong>@reg.StudentCode</strong> · @reg.Gender</div>
+                                        <div class="text-muted fs-6">Khoa: @reg.Faculty</div>
+                                        <div class="text-muted fs-6"><i class="ti ti-phone fs-6"></i> @reg.Phone</div>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-1 mb-1">
+                                            <span class="badge @scoreColor px-2 py-1 fs-6 fw-bold">@reg.Score điểm</span>
+                                            <span class="badge bg-light text-dark border fs-6">@reg.PriorityTag</span>
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(reg.ProofUrl))
+                                        {
+                                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 fs-6 mt-1"
+                                                    onclick="openProofPreviewModal('@reg.RegistrationCode', '@reg.StudentName', '@reg.PriorityTag', '@reg.Score', '@reg.ProofUrl')">
+                                                <i class="ti ti-file-certificate me-1"></i> Xem minh chứng
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted fs-6 fst-italic">Không có file</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        
+                                        <div class="mb-1">
+                                            @if (reg.ViolationsCount > 0)
+                                            {
+                                                <span class="badge bg-danger-lt text-danger" title="Sinh viên có tiền sử vi phạm kỷ luật nội trú">
+                                                    <i class="ti ti-alert-triangle me-1"></i> @reg.ViolationsCount vi phạm
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success-lt text-success" title="Hồ sơ trong sạch, không vi phạm">
+                                                    <i class="ti ti-shield-check me-1"></i> 0 vi phạm
+                                                </span>
+                                            }
+                                        </div>
+                                        <div>
+                                            @if (reg.PastDebt > 0)
+                                            {
+                                                <span class="badge bg-danger-lt text-danger" title="Còn nợ tiền điện nước/phòng cũ">
+                                                    <i class="ti ti-coin me-1"></i> Nợ: @reg.PastDebt.ToString("N0") ₫
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-light text-muted border" title="Không có công nợ cũ">
+                                                    <i class="ti ti-check fs-6"></i> Hết nợ
+                                                </span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold text-primary">@reg.PreferredBuildingName · @reg.PreferredRoomType</div>
+                                        @if (!string.IsNullOrWhiteSpace(reg.BedPositionPref))
+                                        {
+                                            <div class="text-muted fs-6">Vị trí: <strong>@reg.BedPositionPref</strong></div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(reg.FloorPref))
+                                        {
+                                            <div class="text-muted fs-6">Tầng: @reg.FloorPref</div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(reg.VehicleInfo))
+                                        {
+                                            <div class="text-muted fs-6"><i class="ti ti-motorbike fs-6"></i> @reg.VehicleInfo</div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(reg.EmergencyContact))
+                                        {
+                                            <div class="text-muted fs-6" title="Người liên hệ khẩn cấp"><i class="ti ti-urgent fs-6 text-danger"></i> @reg.EmergencyContact</div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge @statusBadge px-2 py-1">@DormitoryController.StatusText(reg.Status)</span>
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(reg.AssignedBedInfo))
+                                        {
+                                            <span class="badge bg-teal-lt text-teal d-block mb-1">
+                                                <i class="ti ti-bed me-1"></i> @reg.AssignedBedInfo
+                                            </span>
+                                            <small class="text-warning fw-medium d-block">
+                                                <i class="ti ti-clock-hour-4 me-1"></i> Hạn nộp cọc 48h
+                                            </small>
+                                        }
+                                        else if (reg.Status == "rejected")
+                                        {
+                                            <span class="text-danger fs-6 fw-semibold" title="@reg.ReviewComment">
+                                                ✕ @(string.IsNullOrWhiteSpace(reg.ReviewComment) ? "Từ chối" : reg.ReviewComment)
+                                            </span>
+                                        }
+                                        else if (isWaiting)
+                                        {
+                                            <span class="text-purple fs-6 fw-medium"><i class="ti ti-hourglass me-1"></i> Hàng chờ ưu tiên</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted fs-6">Chưa xếp phòng</span>
+                                        }
+                                    </td>
+                                    <td class="text-center">
+                                        @if (isCanAct)
+                                        {
+                                            <div class="d-flex flex-wrap justify-content-center gap-1">
+                                                
+                                                <button type="button" class="btn btn-success btn-sm px-2"
+                                                        onclick="openApproveModal(@reg.Id, '@reg.RegistrationCode', '@reg.StudentName', '@reg.PreferredBuildingName', '@reg.PreferredRoomType', @reg.Score, '@reg.PriorityTag')"
+                                                        title="Phê duyệt & phân giường (Tự động hoặc chỉ định thủ công)">
+                                                    <i class="ti ti-check me-1"></i> Duyệt
+                                                </button>
+
+                                                
+                                                <button type="button" class="btn btn-outline-info btn-sm px-1"
+                                                        onclick="openRequestChangesModal(@reg.Id, '@reg.RegistrationCode', '@reg.StudentName')"
+                                                        title="Yêu cầu sinh viên chụp lại minh chứng hoặc sửa thông tin">
+                                                    <i class="ti ti-edit-circle"></i>
+                                                </button>
+
+                                                
+                                                <button type="button" class="btn btn-outline-purple btn-sm px-1"
+                                                        onclick="openWaitlistModal(@reg.Id, '@reg.RegistrationCode', '@reg.StudentName')"
+                                                        title="Đưa vào danh sách chờ">
+                                                    <i class="ti ti-clock"></i>
+                                                </button>
+
+                                                
+                                                <button type="button" class="btn btn-outline-danger btn-sm px-1"
+                                                        onclick="openRejectModal(@reg.Id, '@reg.RegistrationCode', '@reg.StudentName')"
+                                                        title="Từ chối hồ sơ kèm lý do">
+                                                    <i class="ti ti-x"></i>
+                                                </button>
+                                            </div>
+                                        }
+                                        else if (isContracted)
+                                        {
+                                            <div class="d-flex flex-wrap justify-content-center gap-1">
+                                                @if (reg.ContractId.HasValue)
+                                                {
+                                                    <a class="btn btn-outline-primary btn-sm px-2" href="/Dormitory/ContractView/@reg.ContractId.Value" title="Xem hợp đồng nội trú">
+                                                        <i class="ti ti-file-text me-1"></i> Xem HĐ
+                                                    </a>
+                                                }
+                                                
+                                                <form asp-controller="Dormitory" asp-action="Process" method="post" class="m-0"
+                                                      onsubmit="return confirm('Xác nhận thu hồi chỗ ở của sinh viên @reg.StudentName do quá hạn 48h chưa thanh toán tiền cọc? Giường sẽ được giải phóng.');">
+                                                    <input type="hidden" name="section" value="registrations" />
+                                                    <input type="hidden" name="id" value="@reg.Id" />
+                                                    <input type="hidden" name="operation" value="revoke-expired" />
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm px-1" title="Thu hồi chỗ ở nếu quá hạn 48h">
+                                                        <i class="ti ti-trash"></i> Thu hồi
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted fs-6">Đã đóng hồ sơ</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        
+        <div id="modalApprove" class="modal modal-blur fade show" style="display:none; background:rgba(15,23,42,0.6);" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                    <form asp-controller="Dormitory" asp-action="Process" method="post">
+                        <input type="hidden" name="section" value="registrations" />
+                        <input type="hidden" name="id" id="approveRegId" value="" />
+                        <input type="hidden" name="operation" value="approve" />
+                        <div class="modal-header bg-success text-white">
+                            <h5 class="modal-title fw-bold"><i class="ti ti-check me-2"></i>Phê duyệt hồ sơ & Phân bổ giường KTX</h5>
+                            <button type="button" class="btn-close btn-close-white" onclick="closeApproveModal()" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-2 p-3 bg-light rounded mb-3">
+                                <div class="col-sm-6">
+                                    <div class="text-muted fs-6">Mã hồ sơ:</div>
+                                    <strong id="approveModalCode" class="text-dark fs-5"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="text-muted fs-6">Sinh viên:</div>
+                                    <strong id="approveModalStudent" class="text-primary fs-5"></strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="text-muted fs-6">Nguyện vọng phòng:</div>
+                                    <span id="approveModalPref" class="text-dark fw-medium"></span>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="text-muted fs-6">Điểm ưu tiên:</div>
+                                    <span id="approveModalScore" class="badge bg-primary text-white"></span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Chỉ định giường phân bổ</label>
+                                <select name="bedId" id="approveBedSelect" class="form-select form-select-lg">
+                                    <option value="0">⚡ Tự động gán giường trống phù hợp nhất theo nguyện vọng</option>
+                                    @foreach (var bed in Model.AvailableBedsList)
+                                    {
+                                        <option value="@bed.BedId">@bed.DisplayLabel</option>
+                                    }
+                                </select>
+                                <small class="form-hint text-primary">
+                                    <i class="ti ti-info-circle me-1"></i> Hệ thống hỗ trợ cả chế độ Xếp tự động và Chỉ định phòng/giường cụ thể cho sinh viên có nhu cầu đặc biệt (tầng thấp, khuyết tật...).
+                                </small>
+                            </div>
+
+                            <div class="alert alert-warning mb-3">
+                                <div class="d-flex align-items-center">
+                                    <i class="ti ti-clock-hour-4 fs-2 me-2 text-warning"></i>
+                                    <div>
+                                        <strong>Cơ chế Khóa giữ chỗ 48 giờ:</strong>
+                                        Hệ thống sẽ tạm khóa giường này và phát hành hóa đơn nộp phí cọc kèm mã VietQR tự động. Nếu sau 48h sinh viên không nộp tiền, giường sẽ tự động được thu hồi.
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Lời dặn / Ghi chú gửi sinh viên (sẽ gửi qua thông báo):</label>
+                                <textarea name="comment" rows="2" class="form-control" placeholder="Ví dụ: Đã duyệt phân phòng theo nguyện vọng. Em vui lòng kiểm tra mục Hóa đơn để thanh toán cọc giữ chỗ trong 48h."></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-link link-secondary" onclick="closeApproveModal()">Đóng</button>
+                            <button type="submit" class="btn btn-success px-4">
+                                <i class="ti ti-check me-1"></i> Xác nhận duyệt & Khóa giữ chỗ 48h
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="modalRequestChanges" class="modal modal-blur fade show" style="display:none; background:rgba(15,23,42,0.6);" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form asp-controller="Dormitory" asp-action="Process" method="post">
+                        <input type="hidden" name="section" value="registrations" />
+                        <input type="hidden" name="id" id="reqChangesId" value="" />
+                        <input type="hidden" name="operation" value="request-changes" />
+                        <div class="modal-header bg-info text-white">
+                            <h5 class="modal-title fw-bold"><i class="ti ti-edit-circle me-2"></i>Yêu cầu bổ sung hồ sơ / Minh chứng</h5>
+                            <button type="button" class="btn-close btn-close-white" onclick="closeRequestChangesModal()" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="p-3 bg-light rounded mb-3">
+                                <div>Mã hồ sơ: <strong id="reqChangesModalCode" class="text-dark"></strong></div>
+                                <div>Sinh viên: <strong id="reqChangesModalStudent" class="text-info"></strong></div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Lý do yêu cầu bổ sung (Sinh viên sẽ nhận được thông báo):</label>
+                                <textarea name="comment" rows="3" class="form-control" required
+                                          placeholder="Ví dụ: Ảnh chụp sổ hộ nghèo bị mờ, không thấy dấu đỏ; hoặc thiếu thông tin người liên hệ khẩn cấp..."></textarea>
+                            </div>
+                            <div class="form-hint text-muted">Hồ sơ sẽ chuyển về trạng thái <strong>Cần bổ sung</strong> để sinh viên sửa lại và nộp tiếp.</div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-link link-secondary" onclick="closeRequestChangesModal()">Đóng</button>
+                            <button type="submit" class="btn btn-info text-white">Gửi yêu cầu bổ sung</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="modalWaitlist" class="modal modal-blur fade show" style="display:none; background:rgba(15,23,42,0.6);" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form asp-controller="Dormitory" asp-action="Process" method="post">
+                        <input type="hidden" name="section" value="registrations" />
+                        <input type="hidden" name="id" id="waitlistId" value="" />
+                        <input type="hidden" name="operation" value="waitlist" />
+                        <div class="modal-header bg-purple text-white">
+                            <h5 class="modal-title fw-bold"><i class="ti ti-clock me-2"></i>Chuyển vào Danh sách chờ (Waitlist)</h5>
+                            <button type="button" class="btn-close btn-close-white" onclick="closeWaitlistModal()" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="p-3 bg-light rounded mb-3">
+                                <div>Mã hồ sơ: <strong id="waitlistModalCode" class="text-dark"></strong></div>
+                                <div>Sinh viên: <strong id="waitlistModalStudent" class="text-purple"></strong></div>
+                            </div>
+                            <p class="text-muted">
+                                Hồ sơ này đủ điều kiện nhưng hiện đã hết chỉ tiêu loại phòng yêu cầu. Hồ sơ sẽ được giữ thứ tự ưu tiên trong Danh sách chờ và sẽ được đôn lên ngay khi có sinh viên khác bị hủy hoặc nhả phòng.
+                            </p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-link link-secondary" onclick="closeWaitlistModal()">Đóng</button>
+                            <button type="submit" class="btn btn-purple text-white">Xác nhận đưa vào Danh sách chờ</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="modalReject" class="modal modal-blur fade show" style="display:none; background:rgba(15,23,42,0.6);" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form asp-controller="Dormitory" asp-action="Process" method="post">
+                        <input type="hidden" name="section" value="registrations" />
+                        <input type="hidden" name="id" id="rejectRegId" value="" />
+                        <input type="hidden" name="operation" value="reject" />
+                        <div class="modal-header bg-danger text-white">
+                            <h5 class="modal-title fw-bold"><i class="ti ti-alert-triangle me-2"></i>Từ chối hồ sơ đăng ký phòng</h5>
+                            <button type="button" class="btn-close btn-close-white" onclick="closeRejectModal()" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="p-3 bg-light rounded mb-3">
+                                <div>Mã hồ sơ: <strong id="rejectModalCode" class="text-dark"></strong></div>
+                                <div>Sinh viên: <strong id="rejectModalStudent" class="text-danger"></strong></div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Lý do từ chối hồ sơ</label>
+                                <textarea name="comment" rows="3" class="form-control" required placeholder="Nêu rõ lý do: Hồ sơ không hợp lệ, vi phạm kỷ luật nghiêm trọng các kỳ trước, không thuộc diện tiếp nhận..."></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-link link-secondary" onclick="closeRejectModal()">Đóng</button>
+                            <button type="submit" class="btn btn-danger">Xác nhận từ chối</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="modalProofPreview" class="modal modal-blur fade show" style="display:none; background:rgba(15,23,42,0.7);" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title fw-bold"><i class="ti ti-file-certificate text-primary me-2"></i>Thẩm định file minh chứng ưu tiên</h5>
+                            <div class="text-muted fs-6" id="proofModalInfo"></div>
+                        </div>
+                        <button type="button" class="btn-close" onclick="closeProofPreviewModal()" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body text-center p-3" style="max-height:70vh; overflow-y:auto;">
+                        <div id="proofViewerContainer">
+                            <img id="proofPreviewImg" src="" alt="Minh chứng" class="img-fluid rounded border shadow-sm" style="max-height:60vh; display:none;" />
+                            <div id="proofPdfNotice" style="display:none;" class="p-4 bg-light rounded">
+                                <i class="ti ti-file-text fs-1 text-primary d-block mb-2"></i>
+                                <h5>Tệp minh chứng định dạng PDF</h5>
+                                <a id="proofPdfLink" href="#" target="_blank" class="btn btn-primary btn-sm">
+                                    <i class="ti ti-external-link me-1"></i> Mở xem file PDF trong tab mới
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer justify-content-between">
+                        <span class="text-muted fs-6"><i class="ti ti-shield-check text-success me-1"></i>Đối soát dấu mộc đỏ, thông tin hộ nghèo, thương binh liệt sĩ</span>
+                        <button type="button" class="btn btn-secondary" onclick="closeProofPreviewModal()">Đóng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                const searchInput = document.getElementById("regFilterSearch");
+                const statusSelect = document.getElementById("regFilterStatus");
+                const prioritySelect = document.getElementById("regFilterPriority");
+                const roomTypeSelect = document.getElementById("regFilterRoomType");
+                const countLabel = document.getElementById("regFilterCount");
+                const rows = document.querySelectorAll("#regTable tbody tr.reg-row");
+
+                function applyRegFilters() {
+                    const searchVal = (searchInput?.value || "").trim().toLowerCase();
+                    const statusVal = statusSelect?.value || "all";
+                    const priorityVal = prioritySelect?.value || "all";
+                    const roomTypeVal = roomTypeSelect?.value || "all";
+
+                    let visibleCount = 0;
+                    rows.forEach(row => {
+                        const rowSearch = row.getAttribute("data-search") || "";
+                        const rowStatus = row.getAttribute("data-status") || "";
+                        const rowScore = row.getAttribute("data-score") || "";
+                        const rowRoomType = row.getAttribute("data-roomtype") || "";
+
+                        const matchSearch = !searchVal || rowSearch.includes(searchVal);
+                        const matchStatus = statusVal === "all" || rowStatus === statusVal;
+                        const matchPriority = priorityVal === "all" || rowScore === priorityVal;
+                        const matchRoomType = roomTypeVal === "all" || rowRoomType === roomTypeVal;
+
+                        const isMatch = matchSearch && matchStatus && matchPriority && matchRoomType;
+                        row.style.display = isMatch ? "" : "none";
+                        if (isMatch) visibleCount++;
+                    });
+
+                    if (countLabel) {
+                        countLabel.innerText = `Hiển thị ${visibleCount} / ${rows.length} hồ sơ`;
+                    }
+                }
+
+                searchInput?.addEventListener("input", applyRegFilters);
+                statusSelect?.addEventListener("change", applyRegFilters);
+                prioritySelect?.addEventListener("change", applyRegFilters);
+                roomTypeSelect?.addEventListener("change", applyRegFilters);
+            });
+
+            // Modal Handlers
+            function openApproveModal(id, code, student, bldg, rtype, score, priorityTag) {
+                document.getElementById('approveRegId').value = id;
+                document.getElementById('approveModalCode').innerText = code;
+                document.getElementById('approveModalStudent').innerText = student;
+                document.getElementById('approveModalPref').innerText = bldg + ' · ' + rtype;
+                document.getElementById('approveModalScore').innerText = score + ' điểm (' + priorityTag + ')';
+                document.getElementById('modalApprove').style.display = 'block';
+            }
+            function closeApproveModal() {
+                document.getElementById('modalApprove').style.display = 'none';
+            }
+
+            function openRequestChangesModal(id, code, student) {
+                document.getElementById('reqChangesId').value = id;
+                document.getElementById('reqChangesModalCode').innerText = code;
+                document.getElementById('reqChangesModalStudent').innerText = student;
+                document.getElementById('modalRequestChanges').style.display = 'block';
+            }
+            function closeRequestChangesModal() {
+                document.getElementById('modalRequestChanges').style.display = 'none';
+            }
+
+            function openWaitlistModal(id, code, student) {
+                document.getElementById('waitlistId').value = id;
+                document.getElementById('waitlistModalCode').innerText = code;
+                document.getElementById('waitlistModalStudent').innerText = student;
+                document.getElementById('modalWaitlist').style.display = 'block';
+            }
+            function closeWaitlistModal() {
+                document.getElementById('modalWaitlist').style.display = 'none';
+            }
+
+            function openRejectModal(id, code, student) {
+                document.getElementById('rejectRegId').value = id;
+                document.getElementById('rejectModalCode').innerText = code;
+                document.getElementById('rejectModalStudent').innerText = student;
+                document.getElementById('modalReject').style.display = 'block';
+            }
+            function closeRejectModal() {
+                document.getElementById('modalReject').style.display = 'none';
+            }
+
+            function openProofPreviewModal(code, student, priorityTag, score, fileUrl) {
+                document.getElementById('proofModalInfo').innerText = `${student} (${code}) · Diện: ${priorityTag} (${score} điểm)`;
+                const imgEl = document.getElementById('proofPreviewImg');
+                const pdfNotice = document.getElementById('proofPdfNotice');
+                const pdfLink = document.getElementById('proofPdfLink');
+
+                if (fileUrl.toLowerCase().endsWith('.pdf')) {
+                    imgEl.style.display = 'none';
+                    pdfNotice.style.display = 'block';
+                    pdfLink.href = fileUrl;
+                } else {
+                    imgEl.src = fileUrl;
+                    imgEl.style.display = 'inline-block';
+                    pdfNotice.style.display = 'none';
+                }
+                document.getElementById('modalProofPreview').style.display = 'block';
+            }
+            function closeProofPreviewModal() {
+                document.getElementById('modalProofPreview').style.display = 'none';
+            }
+        </script>
+    }
+}
+
+@if (Model.Section == "reports" && Model.Analytics is not null)
+{
+    var a = Model.Analytics;
+    
+    <div class="row row-cards g-3 mb-4">
+        
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="subheader text-uppercase fw-bold text-muted">Tỷ lệ lấp đầy KTX</div>
+                        <div class="ms-auto text-primary fw-bold fs-3">@a.OccupancyRate%</div>
+                    </div>
+                    <div class="h1 mb-2 fw-bold text-dark">@a.OccupiedBeds <small class="fs-4 text-muted fw-normal">/ @a.TotalBeds chỗ</small></div>
+                    <div class="progress progress-sm mb-2">
+                        <div class="progress-bar bg-primary" style="width: @a.OccupancyRate%" role="progressbar" aria-valuenow="@a.OccupancyRate" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                    <div class="text-muted fs-6"><i class="ti ti-door-enter text-success me-1"></i>Còn <strong>@a.AvailableBeds</strong> chỗ trống sẵn sàng tiếp nhận</div>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="subheader text-uppercase fw-bold text-muted">Dòng tiền & Thu phí</div>
+                        <div class="ms-auto badge bg-success-lt fw-bold">Thu đạt @(a.TotalBilled > 0 ? Math.Round((double)a.TotalCollected / (double)a.TotalBilled * 100, 1) : 0)%</div>
+                    </div>
+                    <div class="h1 mb-2 fw-bold text-success">@a.TotalCollected.ToString("N0") <small class="fs-5 text-muted fw-normal">₫</small></div>
+                    <div class="text-muted fs-6 mb-1">Tổng đã lập: <strong>@a.TotalBilled.ToString("N0") ₫</strong></div>
+                    <div class="text-danger fs-6"><i class="ti ti-alert-circle me-1"></i>Nợ đọng: <strong>@a.TotalOutstanding.ToString("N0") ₫</strong></div>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="subheader text-uppercase fw-bold text-muted">Bảo trì & Cơ sở vật chất</div>
+                        <div class="ms-auto text-success fw-bold fs-3">@a.RepairResolutionRate%</div>
+                    </div>
+                    <div class="h1 mb-2 fw-bold text-dark">@a.ResolvedRepairs <small class="fs-4 text-muted fw-normal">/ @a.TotalRepairs sự cố</small></div>
+                    <div class="progress progress-sm mb-2">
+                        <div class="progress-bar bg-success" style="width: @a.RepairResolutionRate%" role="progressbar"></div>
+                    </div>
+                    <div class="text-muted fs-6"><i class="ti ti-check text-success me-1"></i>Tỷ lệ khắc phục sự cố thành công</div>
+                </div>
+            </div>
+        </div>
+
+        
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0 h-100">
+                <div class="card-body">
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="subheader text-uppercase fw-bold text-muted">Chính sách & Ưu tiên</div>
+                        <div class="ms-auto badge bg-info-lt fw-bold">@a.PriorityStats.Count nhóm</div>
+                    </div>
+                    <div class="h1 mb-2 fw-bold text-primary">@a.PriorityStats.Sum(p => p.Count) <small class="fs-4 text-muted fw-normal">hồ sơ</small></div>
+                    <div class="text-muted fs-6 text-truncate mb-1"><i class="ti ti-award text-warning me-1"></i>Top: <strong>@(a.PriorityStats.FirstOrDefault()?.PriorityTag ?? "Chính sách xã hội")</strong></div>
+                    <div class="text-muted fs-6">Đã phân loại & chấm điểm tự động</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="row row-cards g-3 mb-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3">
+                    <h3 class="card-title fw-bold mb-0"><i class="ti ti-building me-2 text-primary"></i>Hiện trạng Công suất Lưu trú theo từng Tòa nhà</h3>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="chartBuildingOccupancy"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3">
+                    <h3 class="card-title fw-bold mb-0"><i class="ti ti-chart-pie me-2 text-info"></i>Cơ cấu Hồ sơ theo Diện Ưu tiên</h3>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="chartPriority"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="row row-cards g-3 mb-4">
+        <div class="col-lg-7">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3">
+                    <h3 class="card-title fw-bold mb-0"><i class="ti ti-chart-line me-2 text-success"></i>Dòng tiền & Doanh thu 12 Tháng gần nhất</h3>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="chartMonthlyFinance"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white py-3">
+                    <h3 class="card-title fw-bold mb-0"><i class="ti ti-tool me-2 text-warning"></i>Phân bổ Xử lý Sửa chữa & Bảo trì</h3>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="chartRepairs"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 d-flex align-items-center">
+            <h3 class="card-title fw-bold mb-0"><i class="ti ti-table me-2 text-primary"></i>Bảng Tổng hợp Công suất & Tỷ lệ lấp đầy theo Tòa</h3>
+            <div class="ms-auto d-print-none">
+                <button type="button" class="btn btn-sm btn-outline-primary" onclick="window.print()"><i class="ti ti-printer me-1"></i>In bảng thống kê</button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-hover table-striped">
+                <thead>
+                    <tr>
+                        <th>Mã tòa</th>
+                        <th>Tên tòa nhà</th>
+                        <th class="text-center">Số phòng</th>
+                        <th class="text-center">Sức chứa</th>
+                        <th class="text-center">Đang ở</th>
+                        <th class="text-center">Còn trống</th>
+                        <th class="text-center">Tỷ lệ lấp đầy</th>
+                        <th>Đánh giá vận hành</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in a.BuildingStats)
+                    {
+                        var statusBadge = b.Rate >= 90 ? "bg-danger text-white" : b.Rate >= 70 ? "bg-warning text-white" : "bg-success text-white";
+                        var statusLabel = b.Rate >= 90 ? "Sắp hết chỗ" : b.Rate >= 70 ? "Tốt" : "Dồi dào chỗ";
+                        <tr>
+                            <td><strong class="badge bg-blue-lt fs-6">@b.BuildingCode</strong></td>
+                            <td class="fw-bold">@b.BuildingName</td>
+                            <td class="text-center">@b.TotalRooms</td>
+                            <td class="text-center fw-bold">@b.Capacity</td>
+                            <td class="text-center text-primary fw-bold">@b.Occupants</td>
+                            <td class="text-center text-success fw-bold">@b.Available</td>
+                            <td class="text-center">
+                                <div class="d-flex align-items-center justify-content-center gap-2">
+                                    <div class="progress progress-xs w-100" style="max-width: 80px;">
+                                        <div class="progress-bar bg-primary" style="width: @b.Rate%"></div>
+                                    </div>
+                                    <span class="fw-bold">@b.Rate%</span>
+                                </div>
+                            </td>
+                            <td><span class="badge @statusBadge">@statusLabel</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@if (Model.Section == "contracts" && Model.ContractStats is not null)
+{
+    <div class="row row-cards g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar"><i class="ti ti-file-text fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Tổng số hợp đồng</div>
+                            <div class="fw-bold fs-3 text-dark">@Model.ContractStats.TotalCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-success text-white avatar"><i class="ti ti-check fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Đang có hiệu lực</div>
+                            <div class="fw-bold fs-3 text-success">@Model.ContractStats.ActiveCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-warning text-white avatar"><i class="ti ti-clock-edit fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Bản nháp / Chờ cọc</div>
+                            <div class="fw-bold fs-3 text-warning">@Model.ContractStats.DraftCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-secondary text-white avatar"><i class="ti ti-calendar-off fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Đã kết thúc / Hết hạn</div>
+                            <div class="fw-bold fs-3 text-secondary">@Model.ContractStats.ExpiredCount</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.Section == "payments" && Model.PaymentStats is not null)
+{
+    <div class="row row-cards g-3 mb-4">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-blue text-white avatar"><i class="ti ti-receipt-2 fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Tổng số hóa đơn</div>
+                            <div class="fw-bold fs-3 text-dark">@Model.PaymentStats.TotalInvoices</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-primary text-white avatar"><i class="ti ti-calculator fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Tổng tiền đã phát hành</div>
+                            <div class="fw-bold fs-3 text-primary">@Model.PaymentStats.TotalBilled.ToString("N0") ₫</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-success text-white avatar"><i class="ti ti-cash fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Đã thu qua ngân hàng / tiền mặt</div>
+                            <div class="fw-bold fs-3 text-success">@Model.PaymentStats.TotalCollected.ToString("N0") ₫</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card card-sm shadow-sm border-0">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-auto">
+                            <span class="bg-danger text-white avatar"><i class="ti ti-alert-triangle fs-2"></i></span>
+                        </div>
+                        <div class="col">
+                            <div class="text-muted fs-6">Nợ đọng cần thu hồi</div>
+                            <div class="fw-bold fs-3 text-danger">@Model.PaymentStats.TotalOutstanding.ToString("N0") ₫</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (!Model.RoomGroups.Any() && Model.Section != "registrations" && Model.Section != "reports")
+{
+    @if (Model.Stations.Count > 0)
+    {
+        <div class="mb-4 d-flex align-items-center">
+            <div class="bg-white p-1 rounded-pill shadow-sm border d-inline-flex">
+                <ul class="nav nav-pills">
+                    @foreach (var st in Model.Stations)
+                    {
+                        var isActive = (Model.ActiveStation ?? "").Equals(st.Key, StringComparison.OrdinalIgnoreCase);
+                        <li class="nav-item">
+                            <a class="nav-link @(isActive ? "active bg-primary text-white shadow-sm" : "text-muted") fw-semibold py-2 px-4 rounded-pill" href="/Dormitory/Workspace?section=@Model.Section&station=@st.Key">
+                                <i class="ti @(st.Key == "staff" ? "ti-shield" : "ti-school") me-1"></i>
+                                @st.Label
+                                <span class="badge ms-2 @(isActive ? "bg-white text-primary fw-bold" : "bg-light text-secondary")">@st.Count</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+
+    <div class="card shadow-sm border mb-4 rounded-3">
+        <div class="card-header bg-white py-3 px-4 border-bottom">
+            <div class="row align-items-center g-2">
+                <div class="col-md-5">
+                    <h3 class="card-title fw-bold mb-0">
+                        <i class="ti ti-table text-primary me-2"></i>
+                        @(Model.Section == "repairs" ? "Yêu cầu sửa chữa" : Model.Section == "rooms" ? "Chi tiết phòng" : Model.Section == "users" ? (Model.ActiveStation == "students" ? "Danh sách sinh viên" : "Danh sách nhân viên") : "Danh sách bản ghi")
+                    </h3>
+                </div>
+                <div class="col-md-7 text-md-end">
+                    <div class="d-flex flex-wrap justify-content-md-end align-items-center gap-2">
+                        <input type="search" class="form-control form-control-sm w-auto" data-table-search placeholder="Tìm kiếm..." autocomplete="off" />
+                        <select class="form-select form-select-sm w-auto" data-table-status>
+                            <option value="">Tất cả trạng thái</option>
+                            @foreach (var state in Model.Rows.Select(x => x.State).Distinct().OrderBy(x => x))
+                            {
+                                <option value="@state">@DormitoryController.StatusText(state)</option>
+                            }
+                        </select>
+                        <span class="badge bg-secondary-lt fs-6">
+                            <span data-visible-count>@Model.Rows.Count</span> / @Model.Rows.Count bản ghi
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!Model.Rows.Any())
+        {
+            <div class="card-body text-center py-5">
+                <i class="ti ti-database-off fs-1 text-muted d-block mb-2"></i>
+                <h3 class="fw-bold text-dark">Chưa có dữ liệu trong mục này</h3>
+                <p class="text-muted mb-0">Khi phát sinh hồ sơ hoặc nghiệp vụ, các bản ghi sẽ hiển thị tại đây.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table table-hover table-striped">
+                    <thead>
+                        <tr>
+                            @foreach (var column in Model.Columns)
+                            {
+                                <th>@column</th>
+                            }
+                            @if (Model.Rows.Any(x => x.Actions.Count > 0) || Model.Section is "contracts" or "payments" or "deposits")
+                            {
+                                <th class="text-center">Thao tác</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Rows)
+                        {
+                            var rowState = row.State;
+                            var badgeClass = rowState.Contains("contracted") || rowState.Contains("paid") || rowState.Contains("active") || rowState.Contains("resolved") || rowState.Contains("completed") ? "bg-success-lt text-success"
+                                           : rowState.Contains("pending") || rowState.Contains("unpaid") || rowState.Contains("in_progress") ? "bg-warning-lt text-warning"
+                                           : rowState.Contains("rejected") || rowState.Contains("cancelled") || rowState.Contains("overdue") ? "bg-danger-lt text-danger"
+                                           : "bg-secondary-lt text-secondary";
+
+                            <tr class="row-state-@row.State" data-filter-row data-row-state="@row.State">
+                                <td class="fw-semibold text-dark">@row.Cells.ElementAtOrDefault(0)</td>
+                                @for (var cellIndex = 1; cellIndex < row.Cells.Count; cellIndex++)
+                                {
+                                    <td>
+                                        @if (cellIndex == row.Cells.Count - 1 && Model.Section != "reports")
+                                        {
+                                            <span class="badge @badgeClass">@row.Cells[cellIndex]</span>
+                                        }
+                                        else
+                                        {
+                                            @row.Cells[cellIndex]
+                                        }
+                                    </td>
+                                }
+                                @if (Model.Rows.Any(x => x.Actions.Count > 0) || Model.Section is "contracts" or "payments" or "deposits")
+                                {
+                                    <td class="text-center">
+                                        <div class="btn-list justify-content-center">
+                                            @if (Model.Section == "contracts")
+                                            {
+                                                <a asp-controller="Dormitory" asp-action="ContractView" asp-route-id="@row.Id" class="btn btn-sm btn-outline-primary" target="_blank">
+                                                    <i class="ti ti-file-text me-1"></i> Xem văn bản
+                                                </a>
+                                            }
+                                            else if (Model.Section == "payments" && row.Cells.Count >= 7)
+                                            {
+                                                var invCode = row.Cells[0];
+                                                var remaining = row.Cells.Count >= 6 ? row.Cells[5] : "0 ₫";
+                                                <button type="button" class="btn btn-sm btn-outline-success" 
+                                                        onclick="openVietQRModal('@invCode', '@remaining', 'KTX @invCode')">
+                                                    <i class="ti ti-qrcode me-1"></i> Quét VietQR
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-primary" 
+                                                        onclick="openReceiptModal('@invCode', '@(row.Cells.Count > 1 ? row.Cells[1] : "")', '@(row.Cells.Count > 3 ? row.Cells[3] : "")', '@(row.Cells.Count > 4 ? row.Cells[4] : "")', '@(row.Cells.Count > 5 ? row.Cells[5] : "")', '@(row.Cells.Count > 6 ? row.Cells[6] : "")')">
+                                                    <i class="ti ti-receipt me-1"></i> Biên lai
+                                                </button>
+                                            }
+                                            else if (Model.Section == "deposits" && row.Cells.Count >= 5)
+                                            {
+                                                var txCode = row.Cells[0];
+                                                var contractCode = row.Cells[1];
+                                                var amount = row.Cells[4];
+                                                <button type="button" class="btn btn-sm btn-outline-success" 
+                                                        onclick="openVietQRModal('@txCode', '@amount', 'COC @contractCode')">
+                                                    <i class="ti ti-qrcode me-1"></i> Quét VietQR
+                                                </button>
+                                            }
+                                            @foreach (var action in row.Actions)
+                                            {
+                                                if (action.Operation == "contract-amend")
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-info" onclick="openAmendModal('@row.Id', '@row.Cells[0]', '@row.Cells[1]')">
+                                                        <i class="ti ti-calendar-plus me-1"></i> @action.Label
+                                                    </button>
+                                                }
+                                                else if (action.Operation == "user-edit-role")
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-warning" onclick="openUserRoleModal('@row.Id', '@row.Cells[0]', '@row.Cells[1]', '@row.Cells[3]')">
+                                                        <i class="ti ti-shield-check me-1"></i> @action.Label
+                                                    </button>
+                                                }
+                                                else if (action.Operation == "user-reset-pwd")
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openResetPwdModal('@row.Id', '@row.Cells[0]')">
+                                                        <i class="ti ti-key me-1"></i> @action.Label
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <form asp-controller="Dormitory" asp-action="Process" method="post" class="m-0">
+                                                        <input type="hidden" name="section" value="@Model.Section" />
+                                                        @if (!string.IsNullOrEmpty(Model.ActiveStation))
+                                                        {
+                                                            <input type="hidden" name="station" value="@Model.ActiveStation" />
+                                                        }
+                                                        <input type="hidden" name="id" value="@row.Id" />
+                                                        <input type="hidden" name="operation" value="@action.Operation" />
+                                                        <button class="btn btn-sm @(action.Primary ? "btn-primary" : "btn-outline-secondary")" type="submit">
+                                                            @action.Label
+                                                        </button>
+                                                    </form>
+                                                }
+                                            }
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white text-muted" data-filter-empty hidden>
+                <i class="ti ti-info-circle me-1"></i> Không có bản ghi nào khớp với điều kiện lọc.
+            </div>
+        }
+    </div>
+}
+
+@if (Model.Section == "registrations" && Model.FormTitle is not null)
+{
+    
+    <div class="card shadow-sm border-0 mb-4" id="create-form">
+        <div class="card-header bg-white py-3 border-bottom">
+            <div class="d-flex align-items-center">
+                <span class="avatar avatar-md bg-primary-lt text-primary rounded me-3">
+                    <i class="ti ti-file-pencil fs-1"></i>
+                </span>
+                <div>
+                    <h3 class="card-title fw-bold mb-0">@(Model.CanRequestRoomTransfer && !string.IsNullOrEmpty(Model.CurrentResidentInfo) ? "Đơn Đề Nghị Đổi Phòng Lưu Trú" : "Đơn Đăng Ký Lưu Trú Ký Túc Xá")</h3>
+                    <small class="text-muted">Hoàn thiện đầy đủ các nhóm thông tin bên dưới để Ban Quản lý xét duyệt chỗ ở và lập hợp đồng.</small>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <form asp-controller="Dormitory" asp-action="Create" method="post" enctype="multipart/form-data">
+                
+                <input type="hidden" name="section" value="registrations" />
+                <input type="hidden" name="periodId" value="2026-2027" />
+                <input type="hidden" name="formType" value="@(Model.CanRequestRoomTransfer && !string.IsNullOrEmpty(Model.CurrentResidentInfo) ? "room_transfer" : "student_detailed_v2")" />
+
+                
+                
+                
+                <div class="mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <span class="badge bg-blue text-white rounded-circle p-2 me-2">1</span>
+                        <h4 class="fw-bold text-dark mb-0 fs-3">Nguyện vọng phòng ở</h4>
+                    </div>
+                    <div class="row g-3 p-3 rounded bg-light border">
+                        
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Tòa nhà mong muốn <small class="text-muted">(Lọc theo khu Nam / Nữ)</small>
+                            </label>
+                            <select name="buildingId" class="form-select">
+                                <option value="">-- Tự động phân bổ theo giới tính (Tòa A: Nam, Tòa B: Nữ) --</option>
+                                <option value="1">Tòa A · Khu Nam (Cơ sở chính)</option>
+                                <option value="2">Tòa B · Khu Nữ (Cơ sở chính)</option>
+                            </select>
+                        </div>
+
+                        
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Loại phòng nguyện vọng <span class="text-danger">*</span>
+                            </label>
+                            <select name="roomType" class="form-select" required>
+                                <option value="4 người">Phòng 4 người (Tiêu chuẩn · Điều hòa & Nóng lạnh · 650.000 ₫/tháng)</option>
+                                <option value="6 người">Phòng 6 người (Tiết kiệm · Nóng lạnh & Quạt trần · 520.000 ₫/tháng)</option>
+                                <option value="2 người">Phòng 2 người (Chất lượng cao VIP · Đầy đủ tiện nghi · 1.200.000 ₫/tháng)</option>
+                                <option value="8 người">Phòng 8 người (Tập thể sinh viên · 420.000 ₫/tháng)</option>
+                            </select>
+                        </div>
+
+                        
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Vị trí giường mong muốn
+                            </label>
+                            <select name="bedPosition" class="form-select">
+                                <option value="none">-- Không yêu cầu (BQL tự sắp xếp) --</option>
+                                <option value="Giường tầng dưới (Tầng 1)">Giường tầng dưới (Tầng 1 - Thuận tiện đi lại)</option>
+                                <option value="Giường tầng trên (Tầng 2)">Giường tầng trên (Tầng 2 - Yên tĩnh, thoáng gió)</option>
+                            </select>
+                        </div>
+
+                        
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Tầng mong muốn
+                            </label>
+                            <select name="floorPreference" class="form-select">
+                                <option value="none">-- Không yêu cầu (BQL tự sắp xếp) --</option>
+                                <option value="Tầng thấp (Tầng 1 - 3)">Tầng thấp (Tầng 1 - 3 · Thuận tiện di chuyển)</option>
+                                <option value="Tầng cao (Tầng 4 - 6)">Tầng cao (Tầng 4 - 6 · View đẹp, thoáng đãng, yên tĩnh)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                
+                
+                
+                <div class="mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <span class="badge bg-teal text-white rounded-circle p-2 me-2">2</span>
+                        <h4 class="fw-bold text-dark mb-0 fs-3">Thời gian lưu trú dự kiến</h4>
+                    </div>
+                    <div class="row g-3 p-3 rounded bg-light border">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Ngày bắt đầu lưu trú <span class="text-danger">*</span>
+                                <small class="text-muted d-block fs-6">Mốc tính tiền phòng và bàn giao chìa khóa</small>
+                            </label>
+                            <input type="date" name="startDate" class="form-control" required value="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Ngày kết thúc lưu trú <span class="text-danger">*</span>
+                                <small class="text-muted d-block fs-6">Hạn kết thúc hợp đồng theo năm học (chuẩn 10 tháng)</small>
+                            </label>
+                            <input type="date" name="endDate" class="form-control" required value="@DateTime.Now.AddMonths(10).ToString("yyyy-MM-dd")" />
+                        </div>
+                    </div>
+                </div>
+
+                
+                
+                
+                <div class="mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <span class="badge bg-warning text-white rounded-circle p-2 me-2">3</span>
+                        <h4 class="fw-bold text-dark mb-0 fs-3">Đối tượng ưu tiên & Giấy tờ minh chứng</h4>
+                    </div>
+                    <div class="row g-3 p-3 rounded bg-light border">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Diện đối tượng ưu tiên chính sách
+                            </label>
+                            <select name="priority" id="regPrioritySelect" class="form-select">
+                                <option value="Không">Không thuộc diện ưu tiên (Xét duyệt thông thường)</option>
+                                <option value="Con thương binh, liệt sĩ / Gia đình có công">Con thương binh, liệt sĩ / Gia đình có công (Ưu tiên 1)</option>
+                                <option value="Hộ nghèo, cận nghèo">Hộ nghèo, cận nghèo có giấy xác nhận (Ưu tiên 2)</option>
+                                <option value="Sinh viên khuyết tật">Sinh viên khuyết tật (Ưu tiên 3)</option>
+                                <option value="Vùng sâu, vùng xa, hải đảo">Vùng sâu, vùng xa, biên giới, hải đảo (Ưu tiên 4)</option>
+                                <option value="Tân sinh viên năm nhất ngoại tỉnh">Tân sinh viên năm nhất ngoại tỉnh (Ưu tiên 5)</option>
+                                <option value="Cán bộ Đoàn - Hội xuất sắc">Cán bộ Đoàn - Hội có thành tích xuất sắc (Ưu tiên 6)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Đính kèm file minh chứng <small class="text-muted">(Ảnh chụp hoặc file PDF)</small>
+                                <small class="text-muted d-block fs-6">Cần thiết khi chọn diện chính sách ưu tiên (Tối đa 10MB)</small>
+                            </label>
+                            <input type="file" name="proofFile" id="regProofFileInput" class="form-control" accept=".pdf,.png,.jpg,.jpeg" />
+                        </div>
+                    </div>
+                </div>
+
+                
+                
+                
+                <div class="mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <span class="badge bg-indigo text-white rounded-circle p-2 me-2">4</span>
+                        <h4 class="fw-bold text-dark mb-0 fs-3">Hậu cần & Nhu cầu đời sống</h4>
+                    </div>
+                    <div class="row g-3 p-3 rounded bg-light border">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Đăng ký gửi xe tại KTX</label>
+                            <div class="d-flex gap-3 pt-2">
+                                <label class="form-check form-check-inline m-0">
+                                    <input class="form-check-input" type="radio" name="parkingRegister" value="no" checked id="parkOptNo" onchange="toggleVehicleInput(false)">
+                                    <span class="form-check-label">Không gửi xe</span>
+                                </label>
+                                <label class="form-check form-check-inline m-0">
+                                    <input class="form-check-input" type="radio" name="parkingRegister" value="yes" id="parkOptYes" onchange="toggleVehicleInput(true)">
+                                    <span class="form-check-label text-primary fw-medium">Có gửi xe</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-8" id="vehiclePlateWrap" style="display:none;">
+                            <label class="form-label fw-semibold">
+                                Loại xe & Biển số xe <small class="text-muted">(Tích hợp thẻ xe & barrier quét biển)</small>
+                            </label>
+                            <input type="text" name="vehiclePlate" id="vehiclePlateInput" class="form-control" placeholder="VD: Xe máy Honda Wave Alpha - Biển số 29B1-678.90..." />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">
+                                Ghi chú & Nguyện vọng bổ sung
+                                <small class="text-muted font-weight-normal">(Nhập MSSV nếu muốn xếp chung phòng với bạn bè, yêu cầu giường, thiết bị...)</small>
+                            </label>
+                            <textarea name="note" rows="2" class="form-control" placeholder="VD: Muốn ở cùng bạn Nguyễn Văn A (MSSV: 20260002); mong muốn phòng thoáng gió..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                
+                
+                
+                <div class="mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <span class="badge bg-danger text-white rounded-circle p-2 me-2">5</span>
+                        <h4 class="fw-bold text-dark mb-0 fs-3">Liên hệ an toàn khẩn cấp</h4>
+                    </div>
+                    <div class="row g-3 p-3 rounded bg-light border">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Họ tên người liên hệ khẩn cấp <span class="text-danger">*</span>
+                                <small class="text-muted d-block fs-6">Họ tên bố, mẹ hoặc người giám hộ hợp pháp</small>
+                            </label>
+                            <input type="text" name="emergencyContactName" class="form-control" required placeholder="VD: Nguyễn Văn Nam (Bố)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">
+                                Số điện thoại khẩn cấp <span class="text-danger">*</span>
+                                <small class="text-muted d-block fs-6">Liên lạc khi có sự cố y tế hoặc an ninh nội trú</small>
+                            </label>
+                            <input type="tel" name="emergencyContactPhone" class="form-control" required pattern="[0-9]{10,11}" placeholder="VD: 0912345678" />
+                        </div>
+                    </div>
+                </div>
+
+                
+                
+                
+                <div class="mb-4">
+                    <div class="d-flex align-items-center mb-3">
+                        <span class="badge bg-dark text-white rounded-circle p-2 me-2">6</span>
+                        <h4 class="fw-bold text-dark mb-0 fs-3">Pháp lý & Cam kết nội quy</h4>
+                    </div>
+                    <div class="p-3 rounded bg-blue-lt border border-primary-subtle">
+                        <label class="form-check m-0">
+                            <input class="form-check-input me-2" type="checkbox" name="policyAgreed" id="policyAgreedCheckbox" required value="true" />
+                            <span class="form-check-label text-dark fs-5 fw-medium">
+                                <strong>Tôi cam kết:</strong> Toàn bộ thông tin khai báo trong đơn là hoàn toàn chính xác. Tôi đã đọc, hiểu rõ và cam kết tuân thủ nghiêm túc <strong>Nội quy Ký túc xá</strong>, quy định giờ giấc giới nghiêm, nộp đầy đủ tiền phòng, tiền cọc và phí dịch vụ đúng thời hạn quy định.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                
+                <div class="d-flex align-items-center justify-content-between pt-3 border-top">
+                    <button class="btn btn-primary btn-lg px-5 shadow-sm" type="submit">
+                        <i class="ti @(Model.CanRequestRoomTransfer && !string.IsNullOrEmpty(Model.CurrentResidentInfo) ? "ti-arrows-exchange" : "ti-send") me-2"></i>
+                        @(Model.CanRequestRoomTransfer && !string.IsNullOrEmpty(Model.CurrentResidentInfo) ? "Gửi Đơn Đề Nghị Đổi Phòng" : "Gửi Đơn Đăng Ký Lưu Trú")
+                    </button>
+                    <span class="text-muted fs-6"><span class="text-danger">*</span> Các trường có dấu sao đỏ là bắt buộc phải điền.</span>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function toggleVehicleInput(show) {
+            var wrap = document.getElementById('vehiclePlateWrap');
+            var input = document.getElementById('vehiclePlateInput');
+            if (wrap) {
+                wrap.style.display = show ? 'block' : 'none';
+                if (show && input) input.focus();
+            }
+        }
+    </script>
+}
+else if (Model.FormTitle is not null && Model.Fields.Count > 0)
+{
+    <div class="card shadow-sm border mb-5 rounded-3" id="create-form">
+        <div class="card-header bg-white py-3 px-4 border-bottom">
+            <div class="d-flex align-items-center">
+                <span class="avatar avatar-sm bg-primary-lt text-primary rounded me-2">
+                    <i class="ti ti-plus fs-2"></i>
+                </span>
+                <div>
+                    <h3 class="card-title fw-bold mb-0">@Model.FormTitle</h3>
+                    <small class="text-muted">@(Model.FormHelp ?? "Thông tin sẽ được ghi nhận vào hồ sơ vận hành hệ thống.")</small>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-4">
+            <form asp-controller="Dormitory" asp-action="Create" method="post">
+                <input type="hidden" name="section" value="@Model.Section" />
+                @if (!string.IsNullOrEmpty(Model.ActiveStation))
+                {
+                    <input type="hidden" name="station" value="@Model.ActiveStation" />
+                }
+                <div class="row g-3">
+                    @foreach (var field in Model.Fields)
+                    {
+                        if (field.Type == "hidden")
+                        {
+                            <input type="hidden" name="@field.Name" value="@(field.Options.FirstOrDefault()?.Value ?? "")" />
+                            continue;
+                        }
+                        var isFullWidth = field.Type == "textarea" || field.Name.Contains("note") || field.Name.Contains("address");
+                        <div class="@(isFullWidth ? "col-12" : "col-md-6 col-lg-4")">
+                            <label class="form-label fw-semibold">
+                                @field.Label
+                                @if (field.Required)
+                                {
+                                    <span class="text-danger">*</span>
+                                }
+                            </label>
+
+                            @if (field.Type == "select")
+                            {
+                                <select name="@field.Name" class="form-select" required="@(field.Required ? "required" : null)">
+                                    <option value="">-- Chọn @field.Label.ToLowerInvariant() --</option>
+                                    @foreach (var option in field.Options)
+                                    {
+                                        <option value="@option.Value">@option.Label</option>
+                                    }
+                                </select>
+                            }
+                            else if (field.Type == "textarea")
+                            {
+                                <textarea name="@field.Name" rows="3" class="form-control" required="@(field.Required ? "required" : null)" placeholder="Nhập @field.Label.ToLowerInvariant()..."></textarea>
+                            }
+                            else
+                            {
+                                <input name="@field.Name" type="@field.Type" class="form-control" required="@(field.Required ? "required" : null)" min="@(field.Type == "number" ? "0" : null)" step="@(field.Type == "number" ? "any" : null)" placeholder="Nhập @field.Label.ToLowerInvariant()..." />
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between mt-4 pt-3 border-top">
+                    <button class="btn btn-primary px-4" type="submit">
+                        <i class="ti ti-check me-1"></i> Lưu thông tin dữ liệu
+                    </button>
+                    <span class="text-muted fs-6"><span class="text-danger">*</span> Các trường có dấu sao là bắt buộc.</span>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="modal fade" id="room2DBlueprintModal" tabindex="-1" aria-labelledby="room2DBlueprintLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white py-3">
+                <div class="d-flex align-items-center">
+                    <span class="avatar avatar-sm bg-primary text-white rounded me-2">
+                        <i class="ti ti-layout-grid fs-3"></i>
+                    </span>
+                    <div>
+                        <h4 class="modal-title fw-bold text-white mb-0" id="room2DModalTitle">Sơ đồ 2D Phòng</h4>
+                        <small class="text-white-50" id="room2DModalSubtitle">Mô phỏng mặt bằng vị trí giường và danh sách sinh viên lưu trú</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                
+                <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between p-2 rounded bg-light border mb-3">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <span class="badge bg-primary fs-6 px-2 py-1" id="room2DTypeBadge">4 người</span>
+                        <span class="badge bg-teal fs-6 px-2 py-1" id="room2DGenderBadge">Khu Nam</span>
+                        <span class="badge bg-purple text-white fs-6 px-2 py-1" id="room2DOccupancyBadge"><i class="ti ti-users me-1"></i> <span id="room2DOccupancyCount">0/0</span> sinh viên</span>
+                        <span class="text-success fw-bold fs-5 ms-1" id="room2DPriceDisplay">650.000 ₫/tháng</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 fs-6">
+                        <span class="d-inline-flex align-items-center"><span class="badge bg-success me-1 p-1"></span> Trống</span>
+                        <span class="d-inline-flex align-items-center"><span class="badge bg-primary me-1 p-1"></span> Đang chọn</span>
+                        <span class="d-inline-flex align-items-center"><span class="badge bg-secondary me-1 p-1"></span> Đã có người</span>
+                    </div>
+                </div>
+
+                
+                <div class="room-blueprint-2d mb-3" id="roomBlueprintArea">
+                    
+                    <div class="blueprint-window"></div>
+                    <div class="blueprint-window-label"><i class="ti ti-window me-1"></i> Cửa sổ đón gió</div>
+
+                    
+                    <div class="blueprint-balcony" title="Ban công phơi đồ"></div>
+
+                    
+                    <div class="row g-3 py-4" id="blueprintBedsContainer">
+                        
+                    </div>
+
+                    
+                    <div class="blueprint-door"></div>
+                    <div class="blueprint-door-label"><i class="ti ti-door me-1"></i> Cửa ra vào</div>
+                </div>
+
+                
+                <div class="p-3 rounded bg-blue-lt border border-primary-subtle d-flex flex-wrap align-items-center justify-content-between mb-3">
+                    <div>
+                        <div class="text-dark fw-bold fs-5" id="blueprintSelectedBedTitle">Chưa chọn giường nào</div>
+                        <div class="text-muted fs-6" id="blueprintSelectedBedSubtitle">Nhấp vào một giường trên sơ đồ để xem thông tin sinh viên hoặc chọn giữ chỗ giường trống.</div>
+                    </div>
+                    <a href="/Dormitory/Workspace?section=registrations#create-form" class="btn btn-primary" id="blueprintApplyBtn" style="display:none;">
+                        <i class="ti ti-pencil-plus me-1"></i> Đăng ký giữ chỗ giường này
+                    </a>
+                </div>
+
+                
+                <div class="card border border-primary-subtle shadow-sm mb-3">
+                    <div class="card-header bg-primary-lt py-2 px-3 d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center">
+                            <i class="ti ti-users fs-3 text-primary me-2"></i>
+                            <h5 class="card-title fw-bold text-primary mb-0">Danh sách sinh viên đang lưu trú</h5>
+                        </div>
+                        <span class="badge bg-primary text-white" id="blueprintStudentRosterCount">0 sinh viên</span>
+                    </div>
+                    <div class="card-body p-0" id="blueprintStudentRosterContainer">
+                        
+                    </div>
+                </div>
+
+                
+                <div class="mb-2">
+                    <h5 class="fw-bold text-dark mb-2"><i class="ti ti-sparkles me-1 text-warning"></i> Tiện ích & Trang thiết bị phòng:</h5>
+                    <div class="d-flex flex-wrap gap-2" id="blueprintAmenitiesContainer">
+                        
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="vietQrPaymentModal" tabindex="-1" aria-labelledby="vietQrPaymentLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white py-3">
+                <div class="d-flex align-items-center">
+                    <span class="avatar avatar-sm bg-success text-white rounded me-2">
+                        <i class="ti ti-qrcode fs-3"></i>
+                    </span>
+                    <div>
+                        <h4 class="modal-title fw-bold text-white mb-0">Thanh toán VietQR Tự động</h4>
+                        <small class="text-white-50">Chuẩn Napas 247 · Gạch nợ đối soát tức thì</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                
+                <div class="vietqr-image-wrap mb-3">
+                    <img id="vietQrImageElement" src="" alt="Mã VietQR Thanh Toán" width="220" height="220" class="img-fluid rounded" />
+                </div>
+                <div class="text-muted fs-6 mb-3">
+                    <i class="ti ti-scan me-1 text-primary"></i> Mở ứng dụng ngân hàng bất kỳ (MB, Vietcombank, Techcombank, MoMo...) để quét mã
+                </div>
+
+                
+                <div class="vietqr-card p-3 text-start bg-light mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                        <span class="text-muted fs-6">Ngân hàng thụ hưởng:</span>
+                        <strong class="text-dark">MBBank (Ngân hàng Quân Đội)</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                        <span class="text-muted fs-6">Số tài khoản KTX:</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <strong class="text-primary fs-5" id="vietQrAccNo">0389123456</strong>
+                            <button type="button" class="btn btn-outline-secondary btn-sm vietqr-copy-btn" onclick="copyToClipboard('0389123456', this)">Sao chép</button>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                        <span class="text-muted fs-6">Tên chủ tài khoản:</span>
+                        <strong class="text-dark">BAN QUAN LY KTX DAI HOC</strong>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                        <span class="text-muted fs-6">Số tiền cần nộp:</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <strong class="text-danger fs-4" id="vietQrAmountText">0 ₫</strong>
+                            <button type="button" class="btn btn-outline-secondary btn-sm vietqr-copy-btn" id="vietQrCopyAmountBtn">Sao chép</button>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted fs-6">Cú pháp đối soát:</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <code class="text-primary fw-bold fs-6" id="vietQrContentText">KTX_...</code>
+                            <button type="button" class="btn btn-outline-secondary btn-sm vietqr-copy-btn" id="vietQrCopyContentBtn">Sao chép</button>
+                        </div>
+                    </div>
+                </div>
+
+                
+                <div class="p-2 rounded bg-success-lt text-success fs-6 text-start">
+                    <i class="ti ti-shield-check me-1"></i> Hệ thống tự động gạch nợ trong vòng 1-3 phút sau khi giao dịch thành công mà không cần gửi ảnh biên lai.
+                </div>
+            </div>
+            <div class="modal-footer d-flex justify-content-between py-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn btn-success btn-sm px-3" onclick="confirmPaymentSuccess()">
+                    <i class="ti ti-check me-1"></i> Tôi đã chuyển khoản xong
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editRoomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-controller="Dormitory" asp-action="Process" method="post" class="modal-content">
+            <input type="hidden" name="section" value="rooms" />
+            <input type="hidden" name="id" id="editRoomId" />
+            <input type="hidden" name="operation" value="room-edit" />
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="ti ti-edit me-2 text-primary"></i>Chỉnh sửa phòng <span id="editRoomNumberTitle" class="badge bg-primary-lt"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Loại phòng</label>
+                    <input type="text" name="roomType" id="editRoomType" class="form-control" placeholder="Ví dụ: 4 người, Máy lạnh..." required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Sức chứa (số giường)</label>
+                    <input type="number" name="capacity" id="editRoomCapacity" class="form-control" min="1" max="16" required />
+                    <div class="form-text text-muted">Nếu tăng sức chứa, hệ thống tự động sinh thêm giường trống.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Giá thuê mỗi tháng (₫)</label>
+                    <input type="number" name="price" id="editRoomPrice" class="form-control" step="10000" min="0" required />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>Lưu thay đổi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="amendContractModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-controller="Dormitory" asp-action="Process" method="post" class="modal-content">
+            <input type="hidden" name="section" value="contracts" />
+            <input type="hidden" name="id" id="amendContractId" />
+            <input type="hidden" name="operation" value="contract-amend" />
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="ti ti-calendar-plus me-2 text-info"></i>Lập Phụ lục Gia hạn Hợp đồng</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info py-2 mb-3">
+                    Hợp đồng: <strong id="amendContractCode"></strong> · Sinh viên: <strong id="amendContractStudent"></strong>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Ngày kết thúc mới</label>
+                    <input type="date" name="newEndDate" class="form-control" required />
+                    <div class="form-text text-muted">Ngày kết thúc mới phải sau hạn hợp đồng hiện tại.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Lý do điều chỉnh / gia hạn</label>
+                    <textarea name="reason" class="form-control" rows="2" placeholder="Gia hạn học kỳ tiếp theo theo đơn sinh viên..." required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-info"><i class="ti ti-check me-1"></i>Xác nhận Gia hạn</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="userRoleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-controller="Dormitory" asp-action="Process" method="post" class="modal-content">
+            <input type="hidden" name="section" value="users" />
+            @if (!string.IsNullOrEmpty(Model.ActiveStation))
+            {
+                <input type="hidden" name="station" value="@Model.ActiveStation" />
+            }
+            <input type="hidden" name="id" id="userRoleId" />
+            <input type="hidden" name="operation" value="user-edit-role" />
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="ti ti-shield-check me-2 text-warning"></i>Phân quyền tài khoản</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Tên đăng nhập</label>
+                    <input type="text" id="userRoleUsername" class="form-control" readonly />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Họ tên người dùng</label>
+                    <input type="text" id="userRoleFullName" class="form-control" readonly />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Chọn vai trò mới</label>
+                    <select name="roleId" id="userRoleSelect" class="form-select" required>
+                        @foreach (var r in Model.SystemRoles)
+                        {
+                            <option value="@r.Value">@r.Label</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-warning"><i class="ti ti-check me-1"></i>Cập nhật vai trò</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="resetPwdModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-controller="Dormitory" asp-action="Process" method="post" class="modal-content">
+            <input type="hidden" name="section" value="users" />
+            @if (!string.IsNullOrEmpty(Model.ActiveStation))
+            {
+                <input type="hidden" name="station" value="@Model.ActiveStation" />
+            }
+            <input type="hidden" name="id" id="resetPwdUserId" />
+            <input type="hidden" name="operation" value="user-reset-pwd" />
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="ti ti-key me-2 text-danger"></i>Đặt lại mật khẩu người dùng</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning py-2 mb-3">
+                    Đặt lại mật khẩu cho tài khoản: <strong id="resetPwdUsername"></strong>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Mật khẩu mới</label>
+                    <input type="password" name="newPassword" class="form-control" placeholder="Mặc định: Demo@123 nếu để trống" />
+                    <div class="form-text text-muted">Để trống nếu muốn reset về mật khẩu mặc định: <code>Demo@123</code>.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-danger"><i class="ti ti-lock-open me-1"></i>Xác nhận đặt lại</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="eReceiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><i class="ti ti-receipt me-2"></i>BIÊN LAI ĐIỆN TỬ KÝ TÚC XÁ</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4" id="eReceiptPrintArea">
+                <div class="text-center mb-3">
+                    <h3 class="fw-bold text-dark mb-0">BAN QUẢN LÝ KÝ TÚC XÁ</h3>
+                    <p class="text-muted fs-6 mb-1">Cổng thanh toán tự động & Đối soát ngân hàng</p>
+                    <span class="badge bg-success-lt fs-6 px-3 py-1">ĐÃ XÁC THỰC THANH TOÁN THÀNH CÔNG</span>
+                </div>
+                <hr class="my-3" />
+                <div class="row g-2 mb-3">
+                    <div class="col-6"><span class="text-muted">Mã hóa đơn:</span></div>
+                    <div class="col-6 text-end"><strong id="rcptInvCode"></strong></div>
+                    <div class="col-6"><span class="text-muted">Kỳ thu phí:</span></div>
+                    <div class="col-6 text-end"><span id="rcptPeriod"></span></div>
+                    <div class="col-6"><span class="text-muted">Tổng tiền hóa đơn:</span></div>
+                    <div class="col-6 text-end"><span id="rcptTotal"></span></div>
+                    <div class="col-6"><span class="text-muted">Số tiền đã thu:</span></div>
+                    <div class="col-6 text-end"><strong class="text-success fs-5" id="rcptPaid"></strong></div>
+                    <div class="col-6"><span class="text-muted">Nợ đọng còn lại:</span></div>
+                    <div class="col-6 text-end"><span class="text-danger" id="rcptBalance"></span></div>
+                    <div class="col-6"><span class="text-muted">Thời điểm xuất:</span></div>
+                    <div class="col-6 text-end"><span id="rcptDate"></span></div>
+                </div>
+                <div class="border rounded p-3 bg-light text-center">
+                    <p class="text-muted fs-6 mb-1"><i class="ti ti-shield-check text-success me-1"></i>Hóa đơn đã được ký điện tử và lưu trữ trên hệ thống QLKTX.</p>
+                    <small class="text-muted">Tra cứu tại cổng sinh viên trực tuyến</small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn btn-primary" onclick="window.print()"><i class="ti ti-printer me-1"></i>In biên lai</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    var currentSelectedBed = null;
+
+    function showRoom2DBlueprint(roomNum, roomType, priceStr, genderStr, amenitiesStr, bedsList, studentsList) {
+        studentsList = studentsList || [];
+        bedsList = bedsList || [];
+
+        document.getElementById('room2DModalTitle').textContent = 'Sơ đồ 2D Phòng ' + roomNum;
+        document.getElementById('room2DModalSubtitle').textContent = 'Mô phỏng mặt bằng không gian, định vị giường và danh sách sinh viên lưu trú phòng ' + roomNum;
+        document.getElementById('room2DTypeBadge').textContent = roomType;
+        document.getElementById('room2DGenderBadge').textContent = genderStr;
+        document.getElementById('room2DPriceDisplay').textContent = priceStr + ' ₫/tháng';
+        document.getElementById('room2DOccupancyCount').textContent = studentsList.length + '/' + bedsList.length;
+        document.getElementById('blueprintStudentRosterCount').textContent = studentsList.length + ' sinh viên';
+
+        // Render Resident Students Table
+        var rosterContainer = document.getElementById('blueprintStudentRosterContainer');
+        rosterContainer.innerHTML = '';
+        if (studentsList.length === 0) {
+            rosterContainer.innerHTML = 
+                '<div class="p-3 text-center text-muted">' +
+                    '<i class="ti ti-bed-off fs-1 text-muted d-block mb-1"></i>' +
+                    '<div class="fw-medium text-dark">Phòng hiện tại chưa có sinh viên nào lưu trú.</div>' +
+                    '<small class="text-secondary">Tất cả ' + bedsList.length + ' giường trong phòng đều đang trống và sẵn sàng tiếp nhận đăng ký mới.</small>' +
+                '</div>';
+        } else {
+            var tableHtml = 
+                '<div class="table-responsive">' +
+                    '<table class="table table-vcenter table-hover table-striped mb-0 text-nowrap">' +
+                        '<thead class="bg-light text-secondary fs-6 text-uppercase">' +
+                            '<tr>' +
+                                '<th style="width: 75px;">Giường</th>' +
+                                '<th>Mã SV</th>' +
+                                '<th>Họ và tên</th>' +
+                                '<th>Giới tính</th>' +
+                                '<th>Khoa / Chuyên ngành</th>' +
+                                '<th>Số điện thoại</th>' +
+                                '<th>Mã hợp đồng</th>' +
+                                '<th>Thời hạn lưu trú</th>' +
+                                '<th>Trạng thái</th>' +
+                            '</tr>' +
+                        '</thead>' +
+                        '<tbody>';
+
+            studentsList.forEach(function(s) {
+                var initial = (s.FullName || 'S').trim().charAt(0);
+                tableHtml += 
+                    '<tr id="student-row-' + s.BedNumber + '">' +
+                        '<td><span class="badge bg-dark text-white fw-bold"><i class="ti ti-bed me-1"></i>' + s.BedNumber + '</span></td>' +
+                        '<td><span class="badge bg-blue-lt fw-medium">' + (s.StudentCode || '—') + '</span></td>' +
+                        '<td>' +
+                            '<div class="d-flex align-items-center">' +
+                                '<span class="avatar avatar-xs bg-primary-lt text-primary rounded-circle me-2 fw-bold">' + initial + '</span>' +
+                                '<strong class="text-dark">' + s.FullName + '</strong>' +
+                            '</div>' +
+                        '</td>' +
+                        '<td><span class="badge bg-teal-lt">' + (s.Gender || '—') + '</span></td>' +
+                        '<td><span class="text-secondary">' + (s.Faculty || '—') + '</span></td>' +
+                        '<td>' + (s.Phone && s.Phone !== '—' ? ('<a href="tel:' + s.Phone + '" class="text-body text-decoration-none"><i class="ti ti-phone text-muted me-1"></i>' + s.Phone + '</a>') : '—') + '</td>' +
+                        '<td><code class="text-primary">' + (s.ContractCode || '—') + '</code></td>' +
+                        '<td><span class="text-muted fs-6"><i class="ti ti-calendar me-1"></i>' + (s.StartDate || '—') + ' → ' + (s.EndDate || '—') + '</span></td>' +
+                        '<td><span class="badge bg-success-lt text-success"><i class="ti ti-circle-check me-1"></i> ' + (s.Status || 'Đang lưu trú') + '</span></td>' +
+                    '</tr>';
+            });
+
+            tableHtml += '</tbody></table></div>';
+            rosterContainer.innerHTML = tableHtml;
+        }
+
+        // Render Amenities
+        var amenContainer = document.getElementById('blueprintAmenitiesContainer');
+        amenContainer.innerHTML = '';
+        var amenities = amenitiesStr.split(',').filter(function(x) { return x.trim().length > 0; });
+        amenities.forEach(function(amen) {
+            var badge = document.createElement('span');
+            badge.className = 'badge bg-light text-dark border p-2 fs-6';
+            badge.innerHTML = '<i class="ti ti-check text-success me-1"></i> ' + amen.trim();
+            amenContainer.appendChild(badge);
+        });
+
+        // Render Beds in 2D layout
+        var bedsContainer = document.getElementById('blueprintBedsContainer');
+        bedsContainer.innerHTML = '';
+        currentSelectedBed = null;
+        updateSelectedBedUI(null, roomNum);
+
+        bedsList.forEach(function(bed, idx) {
+            var col = document.createElement('div');
+            col.className = 'col-6 col-md-3';
+
+            var isAvail = bed.Status === 'available';
+            var bedCard = document.createElement('div');
+            bedCard.className = 'bunk-bed-2d ' + (isAvail ? 'bed-available' : 'bed-occupied');
+            bedCard.id = 'bed-item-' + bed.Id;
+
+            var pos = bed.Position || (idx % 2 === 0 ? 'Tầng 1 (Dưới)' : 'Tầng 2 (Trên)');
+            var prox = bed.Proximity || (idx < 2 ? 'Cạnh cửa sổ' : (idx < 4 ? 'Gần quạt' : 'Cạnh cửa'));
+
+            var cardHtml = 
+                '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                    '<strong class="fs-4 text-dark"><i class="ti ti-bed me-1 text-primary"></i> ' + bed.BedNumber + '</strong>' +
+                    '<span class="badge ' + (isAvail ? 'bg-success text-white' : 'bg-secondary text-white') + ' fs-6 px-1">' +
+                        (isAvail ? 'Trống' : 'Đã ở') +
+                    '</span>' +
+                '</div>' +
+                '<div class="text-muted fs-6 mb-1"><i class="ti ti-stairs me-1"></i> ' + pos + '</div>' +
+                '<div class="text-secondary fs-6"><i class="ti ti-map-pin me-1"></i> ' + prox + '</div>';
+
+            if (!isAvail && bed.OccupantName) {
+                cardHtml += 
+                    '<div class="mt-2 pt-2 border-top border-secondary-subtle">' +
+                        '<div class="fw-bold text-dark fs-6 text-truncate" title="' + bed.OccupantName + '">' +
+                            '<i class="ti ti-user me-1 text-primary"></i> ' + bed.OccupantName +
+                        '</div>' +
+                        '<div class="text-muted fs-6 text-truncate">' +
+                            '<span class="badge bg-secondary-lt text-secondary px-1 me-1">' + (bed.OccupantCode || 'SV') + '</span>' +
+                            (bed.OccupantFaculty || '') +
+                        '</div>' +
+                    '</div>';
+            } else if (isAvail) {
+                cardHtml += 
+                    '<div class="mt-2 pt-1 text-success fs-6 fw-medium text-truncate">' +
+                        '<i class="ti ti-hand-click me-1"></i> Nhấp để chọn' +
+                    '</div>';
+            }
+
+            bedCard.innerHTML = cardHtml;
+
+            bedCard.onclick = function() {
+                // Deselect previous
+                document.querySelectorAll('.bunk-bed-2d').forEach(function(el) {
+                    el.classList.remove('bed-selected');
+                });
+                bedCard.classList.add('bed-selected');
+                currentSelectedBed = bed;
+                updateSelectedBedUI(bed, roomNum);
+
+                // Highlight corresponding student row in table if occupied
+                document.querySelectorAll('#blueprintStudentRosterContainer tr').forEach(function(r) {
+                    r.classList.remove('table-primary');
+                });
+                var targetRow = document.getElementById('student-row-' + bed.BedNumber);
+                if (targetRow) {
+                    targetRow.classList.add('table-primary');
+                    targetRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            };
+
+            col.appendChild(bedCard);
+            bedsContainer.appendChild(col);
+        });
+
+        var modal = new bootstrap.Modal(document.getElementById('room2DBlueprintModal'));
+        modal.show();
+    }
+
+    function updateSelectedBedUI(bed, roomNum) {
+        var titleEl = document.getElementById('blueprintSelectedBedTitle');
+        var subEl = document.getElementById('blueprintSelectedBedSubtitle');
+        var btnEl = document.getElementById('blueprintApplyBtn');
+
+        if (bed) {
+            if (bed.Status === 'available') {
+                titleEl.innerHTML = '<span class="text-success"><i class="ti ti-check me-1"></i> Đang chọn: Giường ' + bed.BedNumber + ' (Phòng ' + roomNum + ')</span>';
+                subEl.textContent = (bed.Position || 'Tầng dưới') + ' · ' + (bed.Proximity || 'Gần cửa sổ') + ' · Trạng thái: Sẵn sàng đăng ký giữ chỗ';
+                btnEl.style.display = 'inline-flex';
+                btnEl.href = '/Dormitory/Workspace?section=registrations#create-form';
+            } else {
+                titleEl.innerHTML = '<span class="text-primary"><i class="ti ti-user me-1"></i> Giường ' + bed.BedNumber + ':</span> ' + (bed.OccupantName || 'Đã có người ở');
+                subEl.innerHTML = '<span class="badge bg-secondary me-1">Đang lưu trú</span> Mã SV: <strong>' + (bed.OccupantCode || '—') + '</strong> · Khoa: ' + (bed.OccupantFaculty || '—') + (bed.OccupantPhone && bed.OccupantPhone !== '—' ? (' · SĐT: ' + bed.OccupantPhone) : '') + (bed.OccupantContract && bed.OccupantContract !== '—' ? (' · HĐ: <code>' + bed.OccupantContract + '</code>') : '');
+                btnEl.style.display = 'none';
+            }
+        } else {
+            titleEl.textContent = 'Chưa chọn giường nào';
+            subEl.textContent = 'Nhấp vào một giường trên sơ đồ để xem thông tin sinh viên hoặc chọn giữ chỗ giường trống.';
+            btnEl.style.display = 'none';
+        }
+    }
+
+    function openVietQRModal(code, amountStr, contentStr) {
+        // Strip non-numeric from amount
+        var rawAmount = amountStr.replace(/[^0-9]/g, '') || '650000';
+        var safeContent = encodeURIComponent(contentStr);
+
+        var qrUrl = 'https://img.vietqr.io/image/970422-0389123456-compact2.png?amount=' + rawAmount + '&addInfo=' + safeContent + '&accountName=BAN%20QUAN%20LY%20KTX%20DAI%20HOC';
+        
+        document.getElementById('vietQrImageElement').src = qrUrl;
+        document.getElementById('vietQrAmountText').textContent = parseInt(rawAmount).toLocaleString('vi-VN') + ' ₫';
+        document.getElementById('vietQrContentText').textContent = contentStr;
+
+        document.getElementById('vietQrCopyAmountBtn').onclick = function() {
+            copyToClipboard(rawAmount, this);
+        };
+        document.getElementById('vietQrCopyContentBtn').onclick = function() {
+            copyToClipboard(contentStr, this);
+        };
+
+        var modal = new bootstrap.Modal(document.getElementById('vietQrPaymentModal'));
+        modal.show();
+    }
+
+    function copyToClipboard(text, btnElement) {
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(function() {
+                var oldText = btnElement.textContent;
+                btnElement.textContent = 'Đã chép!';
+                btnElement.classList.remove('btn-outline-secondary');
+                btnElement.classList.add('btn-success');
+                setTimeout(function() {
+                    btnElement.textContent = oldText;
+                    btnElement.classList.remove('btn-success');
+                    btnElement.classList.add('btn-outline-secondary');
+                }, 1500);
+            });
+        }
+    }
+
+    function confirmPaymentSuccess() {
+        alert('Cảm ơn bạn! Hệ thống đã ghi nhận thông tin chuyển khoản và đang kích hoạt webhook đối soát gạch nợ tự động.');
+        var modalEl = document.getElementById('vietQrPaymentModal');
+        var modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+    }
+
+    function openEditRoomModal(id, roomNumber, capacity, price, roomType) {
+        document.getElementById('editRoomId').value = id;
+        document.getElementById('editRoomNumberTitle').textContent = roomNumber;
+        document.getElementById('editRoomCapacity').value = capacity;
+        document.getElementById('editRoomPrice').value = price;
+        document.getElementById('editRoomType').value = roomType;
+        var modal = new bootstrap.Modal(document.getElementById('editRoomModal'));
+        modal.show();
+    }
+
+    function openAmendModal(id, contractCode, studentName) {
+        document.getElementById('amendContractId').value = id;
+        document.getElementById('amendContractCode').textContent = contractCode;
+        document.getElementById('amendContractStudent').textContent = studentName;
+        var modal = new bootstrap.Modal(document.getElementById('amendContractModal'));
+        modal.show();
+    }
+
+    function openUserRoleModal(id, username, fullName, currentRole) {
+        document.getElementById('userRoleId').value = id;
+        document.getElementById('userRoleUsername').value = username;
+        document.getElementById('userRoleFullName').value = fullName;
+        var modal = new bootstrap.Modal(document.getElementById('userRoleModal'));
+        modal.show();
+    }
+
+    function openResetPwdModal(id, username) {
+        document.getElementById('resetPwdUserId').value = id;
+        document.getElementById('resetPwdUsername').textContent = username;
+        var modal = new bootstrap.Modal(document.getElementById('resetPwdModal'));
+        modal.show();
+    }
+
+    function openReceiptModal(invCode, period, total, paid, balance, status) {
+        document.getElementById('rcptInvCode').textContent = invCode;
+        document.getElementById('rcptPeriod').textContent = period;
+        document.getElementById('rcptTotal').textContent = total;
+        document.getElementById('rcptPaid').textContent = paid;
+        document.getElementById('rcptBalance').textContent = balance;
+        document.getElementById('rcptDate').textContent = new Date().toLocaleString('vi-VN');
+        var modal = new bootstrap.Modal(document.getElementById('eReceiptModal'));
+        modal.show();
+    }
+
+    @if (Model.Section == "reports" && Model.Analytics is not null)
+    {
+        <text>
+        document.addEventListener("DOMContentLoaded", function() {
+            // Chart 1: Building Occupancy
+            var buildingLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.BuildingStats.Select(b => b.BuildingCode + " (" + b.BuildingName + ")")));
+            var buildingOcc = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.BuildingStats.Select(b => b.Occupants)));
+            var buildingAvail = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.BuildingStats.Select(b => b.Available)));
+
+            var ctxB = document.getElementById('chartBuildingOccupancy');
+            if (ctxB) {
+                new Chart(ctxB, {
+                    type: 'bar',
+                    data: {
+                        labels: buildingLabels,
+                        datasets: [
+                            { label: 'Đang ở (chỗ)', data: buildingOcc, backgroundColor: '#206bc4' },
+                            { label: 'Còn trống (chỗ)', data: buildingAvail, backgroundColor: '#2fb344' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { stacked: true },
+                            y: { stacked: true, beginAtZero: true }
+                        }
+                    }
+                });
+            }
+
+            // Chart 2: Monthly Finance
+            var monthLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.MonthlyStats.Select(m => m.MonthLabel)));
+            var monthBilled = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.MonthlyStats.Select(m => m.Billed)));
+            var monthCollected = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.MonthlyStats.Select(m => m.Collected)));
+            var monthOutstanding = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.MonthlyStats.Select(m => m.Outstanding)));
+
+            var ctxM = document.getElementById('chartMonthlyFinance');
+            if (ctxM) {
+                new Chart(ctxM, {
+                    type: 'bar',
+                    data: {
+                        labels: monthLabels,
+                        datasets: [
+                            { label: 'Phát hành (₫)', data: monthBilled, backgroundColor: '#4299e1' },
+                            { label: 'Đã thu (₫)', data: monthCollected, backgroundColor: '#2fb344' },
+                            { label: 'Nợ đọng (₫)', data: monthOutstanding, backgroundColor: '#d63939' }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: { y: { beginAtZero: true } }
+                    }
+                });
+            }
+
+            // Chart 3: Priority Stats
+            var pLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.PriorityStats.Select(p => p.PriorityTag)));
+            var pData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.PriorityStats.Select(p => p.Count)));
+
+            var ctxP = document.getElementById('chartPriority');
+            if (ctxP) {
+                new Chart(ctxP, {
+                    type: 'doughnut',
+                    data: {
+                        labels: pLabels,
+                        datasets: [{
+                            data: pData,
+                            backgroundColor: ['#206bc4', '#4299e1', '#2fb344', '#f59f00', '#ae3ec9', '#d63939', '#74b816']
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            }
+
+            // Chart 4: Repair Stats
+            var rLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.RepairStats.Select(r => r.Status)));
+            var rData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Analytics.RepairStats.Select(r => r.Count)));
+
+            var ctxR = document.getElementById('chartRepairs');
+            if (ctxR) {
+                new Chart(ctxR, {
+                    type: 'pie',
+                    data: {
+                        labels: rLabels,
+                        datasets: [{
+                            data: rData,
+                            backgroundColor: ['#2fb344', '#f59f00', '#206bc4', '#d63939', '#6c757d']
+                        }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            }
+        });
+        </text>
+    }
+</script>

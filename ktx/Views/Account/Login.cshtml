@@ -1,0 +1,88 @@
+@{
+    ViewData["Title"] = "Đăng nhập";
+}
+
+<div class="page page-center bg-light min-vh-100 d-flex flex-column justify-content-center py-4">
+    <div class="container container-tight">
+        <!-- Brand / Logo -->
+        <div class="text-center mb-4">
+            <a asp-controller="Account" asp-action="Login" class="navbar-brand navbar-brand-autodark d-inline-flex align-items-center text-decoration-none">
+                <span class="avatar avatar-md bg-primary text-white rounded me-2 shadow-sm">
+                    <i class="ti ti-building-community fs-1"></i>
+                </span>
+                <span class="d-flex flex-column text-start">
+                    <strong class="fs-2 fw-bold text-dark tracking-wide">QUẢN LÝ NỘI TRÚ</strong>
+                    <small class="text-muted fs-6">Ký túc xá Đại học</small>
+                </span>
+            </a>
+        </div>
+
+        <!-- Login Card -->
+        <div class="card card-md shadow-sm border-0">
+            <div class="card-body p-4">
+                <h2 class="card-title text-center mb-1 fs-3 fw-bold text-dark">Đăng nhập tài khoản</h2>
+                <p class="text-muted text-center mb-4 fs-6">Hệ thống quản lý chỗ ở và dịch vụ nội trú sinh viên.</p>
+
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 mb-3 fs-6" role="alert"></div>
+
+                <form asp-controller="Account" asp-action="Login" method="post" autocomplete="off">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tên đăng nhập</label>
+                        <div class="input-icon">
+                            <span class="input-icon-addon">
+                                <i class="ti ti-user fs-3"></i>
+                            </span>
+                            <input id="loginUsername" name="username" type="text" class="form-control" autocomplete="username" required autofocus placeholder="Nhập tên đăng nhập (VD: admin, sv001)" />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <label class="form-label fw-semibold mb-0">Mật khẩu</label>
+                            <span class="text-muted fs-6">Mặc định: Demo@@123</span>
+                        </div>
+                        <div class="input-icon">
+                            <span class="input-icon-addon">
+                                <i class="ti ti-lock fs-3"></i>
+                            </span>
+                            <input id="loginPassword" name="password" type="password" class="form-control" autocomplete="current-password" required placeholder="Nhập mật khẩu" />
+                        </div>
+                    </div>
+
+                    <div class="form-footer mt-4">
+                        <button type="submit" class="btn btn-primary w-100 py-2 fs-5 fw-semibold shadow-sm">
+                            <i class="ti ti-login me-1"></i> Đăng nhập vào hệ thống
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Demo Account Quick Switcher -->
+                <div class="hr-text text-muted my-4">Chọn nhanh tài khoản Demo</div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <button type="button" class="btn btn-outline-primary btn-sm w-100 py-2 text-truncate" onclick="fillDemo('admin', 'Demo@123')">
+                            <i class="ti ti-shield text-primary me-1"></i> <strong>Admin (Quản trị)</strong>
+                        </button>
+                    </div>
+                    <div class="col-6">
+                        <button type="button" class="btn btn-outline-info btn-sm w-100 py-2 text-truncate" onclick="fillDemo('sv001', 'Demo@123')">
+                            <i class="ti ti-school text-cyan me-1"></i> <strong>Sinh viên (sv001)</strong>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center text-muted mt-3 fs-6">
+            © @DateTime.Now.Year Ban Quản lý Ký túc xá
+        </div>
+    </div>
+</div>
+
+<script>
+    function fillDemo(username, password) {
+        document.getElementById('loginUsername').value = username;
+        document.getElementById('loginPassword').value = password;
+        document.getElementById('loginUsername').focus();
+    }
+</script>
