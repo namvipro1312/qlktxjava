@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <title>Không có quyền truy cập</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css" />
+</head>
+<body class="bg-light d-flex align-items-center justify-content-center min-vh-100">
+<div class="card shadow-sm p-4 text-center" style="max-width: 440px;">
+    <h2 class="text-danger mb-2">403 - Không có quyền truy cập</h2>
+    <p class="text-muted mb-3">Tài khoản của bạn không được phép truy cập chức năng này.</p>
+    <a th:href="@{/Dormitory/Index}" class="btn btn-primary">Quay lại trang chủ</a>
+</div>
+</body>
+</html>

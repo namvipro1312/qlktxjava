@@ -26,17 +26,17 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        String clean = username == null ? "" : username.trim();
-        if (clean.length() > 100) clean = clean.substring(0, 100);
+        final String clean = (username == null ? "" : username.trim());
+        final String bounded = clean.length() > 100 ? clean.substring(0, 100) : clean;
 
         long recentFailures = loginAttemptRepository.countByUsernameAndSucceededFalseAndAttemptedAtGreaterThanEqual(
-                clean, LocalDateTime.now().minusMinutes(15));
+                bounded, LocalDateTime.now().minusMinutes(15));
         if (recentFailures >= 8) {
             throw new LockedException("Tài khoản tạm khóa đăng nhập do có nhiều lần thử sai. Hãy đợi 15 phút rồi thử lại.");
         }
 
-        User user = userRepository.findByUsernameAndIsActiveTrue(clean)
-                .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy tài khoản: " + clean));
+        User user = userRepository.findByUsernameAndIsActiveTrue(bounded)
+                .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy tài khoản: " + bounded));
 
         List<SimpleGrantedAuthority> authorities = user.getUserRoles().stream()
                 .map(ur -> new SimpleGrantedAuthority("ROLE_" + ur.getRole().getCode()))

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(${model.title}, ${model.section}, ~{::content})}">
+<body>
+<div th:fragment="content">
+
+    <!-- Header section -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <h2 class="page-title mb-1" th:text="${model.title}">Tiêu đề</h2>
+            <p class="text-muted mb-0" th:text="${model.description}">Mô tả</p>
+        </div>
+        <span class="badge bg-primary-lt fs-5 px-3 py-2" th:text="${model.countLabel}">0 mục</span>
+    </div>
+
+    <!-- KPI mini-cards cho Hợp đồng -->
+    <div class="row row-cards mb-3" th:if="${model.contractStats != null}">
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Tổng hợp đồng</div><div class="h2 mb-0" th:text="${model.contractStats.totalCount}">0</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Đang hiệu lực</div><div class="h2 mb-0 text-success" th:text="${model.contractStats.activeCount}">0</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Bản nháp</div><div class="h2 mb-0 text-warning" th:text="${model.contractStats.draftCount}">0</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Đã hết hạn / Hủy</div><div class="h2 mb-0 text-secondary" th:text="${model.contractStats.expiredCount}">0</div></div></div></div>
+    </div>
+
+    <!-- KPI mini-cards cho Thanh toán -->
+    <div class="row row-cards mb-3" th:if="${model.paymentStats != null}">
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Tổng hóa đơn</div><div class="h2 mb-0" th:text="${model.paymentStats.totalInvoices}">0</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Tổng phát hành</div><div class="h2 mb-0 text-primary" th:text="${@ktxUtil.formatMoney(model.paymentStats.totalBilled)} + ' ₫'">0</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Đã thu</div><div class="h2 mb-0 text-success" th:text="${@ktxUtil.formatMoney(model.paymentStats.totalCollected)} + ' ₫'">0</div></div></div></div>
+        <div class="col-6 col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Còn nợ</div><div class="h2 mb-0 text-danger" th:text="${@ktxUtil.formatMoney(model.paymentStats.totalOutstanding)} + ' ₫'">0</div></div></div></div>
+    </div>
+
+    <!-- 1. MA TRẬN PHÒNG & GIƯỜNG -->
+    <div th:if="${model.section == 'rooms'}">
+        <div th:each="bg : ${model.roomGroups}" class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between">
+                <h3 class="card-title mb-0" th:text="${bg.buildingName + ' (' + bg.buildingCode + ')'}">Tòa nhà</h3>
+            </div>
+            <div class="card-body">
+                <div th:each="fl : ${bg.floors}" class="mb-4">
+                    <h4 class="text-uppercase text-muted fw-bold fs-5 mb-2" th:text="'Tầng ' + ${fl.floorNumber}">Tầng</h4>
+                    <div class="row g-3">
+                        <div class="col-md-6 col-xl-4" th:each="rm : ${fl.rooms}">
+                            <div class="card border h-100">
+                                <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong class="fs-3" th:text="${rm.roomNumber}">A-101</strong>
+                                        <span class="badge bg-light text-dark ms-1" th:text="${rm.roomType}">4 người</span>
+                                    </div>
+                                    <span class="badge"
+                                          th:classappend="${rm.status == 'available'} ? 'bg-green-lt text-green' : (${rm.status == 'maintenance'} ? 'bg-amber-lt text-amber' : 'bg-red-lt text-red')"
+                                          th:text="${@ktxUtil.statusText(rm.status)}">Trạng thái</span>
+                                </div>
+                                <div class="card-body py-2">
+                                    <div class="d-flex justify-content-between fs-5 mb-2">
+                                        <span class="text-muted" th:text="'Trống: ' + ${rm.availableBeds} + '/' + ${rm.capacity} + ' giường'">0/4</span>
+                                        <strong class="text-primary" th:text="${@ktxUtil.formatMoney(rm.monthlyPrice)} + ' ₫'">0 ₫</strong>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        <span th:each="bed : ${rm.beds}" class="badge py-1 px-2"
+                                              th:classappend="${bed.status == 'available'} ? 'bg-success-lt text-success' : 'bg-secondary-lt text-dark'"
+                                              th:title="${bed.occupantName != null ? bed.occupantName + ' (' + bed.occupantCode + ')' : 'Giường trống'}"
+                                              th:text="${bed.bedNumber}">G01</span>
+                                    </div>
+                                    <div th:if="${!isStudent}" class="d-flex gap-1 pt-2 border-top">
+                                        <form th:action="@{/Dormitory/Process}" method="post" class="m-0">
+                                            <input type="hidden" name="section" value="rooms" />
+                                            <input type="hidden" name="id" th:value="${rm.id}" />
+                                            <input type="hidden" name="operation" th:value="${rm.status == 'maintenance' ? 'room-open' : 'room-maintenance'}" />
+                                            <button type="submit" class="btn btn-xs btn-outline-warning"
+                                                    th:text="${rm.status == 'maintenance' ? 'Mở lại phòng' : 'Bảo trì'}"></button>
+                                        </form>
+                                        <form th:if="${rm.status == 'available'}" th:action="@{/Dormitory/Process}" method="post" class="m-0">
+                                            <input type="hidden" name="section" value="rooms" />
+                                            <input type="hidden" name="id" th:value="${rm.id}" />
+                                            <input type="hidden" name="operation" value="room-close" />
+                                            <button type="submit" class="btn btn-xs btn-outline-secondary">Đóng phòng</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. ĐĂNG KÝ & XÉT DUYỆT PHÒNG -->
+    <div th:if="${model.section == 'registrations'}">
+        <div class="row row-cards mb-3" th:if="${model.registrationStats != null}">
+            <div class="col-4 col-md-2"><div class="card card-sm"><div class="card-body"><div class="text-muted">Tổng hồ sơ</div><div class="h2 mb-0" th:text="${model.registrationStats.totalCount}">0</div></div></div></div>
+            <div class="col-4 col-md-2"><div class="card card-sm"><div class="card-body"><div class="text-muted">Chờ duyệt</div><div class="h2 mb-0 text-warning" th:text="${model.registrationStats.pendingCount}">0</div></div></div></div>
+            <div class="col-4 col-md-2"><div class="card card-sm"><div class="card-body"><div class="text-muted">Đã lập HĐ</div><div class="h2 mb-0 text-success" th:text="${model.registrationStats.contractedCount}">0</div></div></div></div>
+            <div class="col-4 col-md-2"><div class="card card-sm"><div class="card-body"><div class="text-muted">Từ chối</div><div class="h2 mb-0 text-danger" th:text="${model.registrationStats.rejectedCount}">0</div></div></div></div>
+        </div>
+
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead>
+                    <tr>
+                        <th>Mã hồ sơ</th>
+                        <th>Sinh viên</th>
+                        <th>Nguyện vọng</th>
+                        <th>Thời gian</th>
+                        <th>Điểm ưu tiên</th>
+                        <th>Trạng thái</th>
+                        <th>Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="reg : ${model.registrations}">
+                        <td class="fw-bold" th:text="${reg.registrationCode}">DK</td>
+                        <td>
+                            <div class="fw-semibold" th:text="${reg.studentName}">Tên</div>
+                            <small class="text-muted" th:text="${reg.studentCode + ' · ' + reg.faculty}"></small>
+                        </td>
+                        <td>
+                            <div th:text="${reg.preferredBuildingName + ' · ' + reg.preferredRoomType}"></div>
+                            <small class="text-muted" th:if="${reg.note != null}" th:text="${reg.note}"></small>
+                            <div class="text-success fs-6" th:if="${reg.assignedBedInfo != null}" th:text="'Đã xếp: ' + ${reg.assignedBedInfo}"></div>
+                        </td>
+                        <td th:text="${reg.startDate + ' → ' + reg.endDate}"></td>
+                        <td>
+                            <span class="badge bg-azure-lt text-azure" th:text="${reg.score + ' điểm'}">50</span>
+                            <div class="fs-6 text-muted" th:text="${reg.priorityTag}"></div>
+                        </td>
+                        <td><span class="badge bg-primary-lt" th:text="${@ktxUtil.statusText(reg.status)}"></span></td>
+                        <td>
+                            <div class="d-flex flex-column gap-1" th:if="${!isStudent && reg.status == 'pending'}">
+                                <form th:action="@{/Dormitory/Process}" method="post" class="d-flex gap-1">
+                                    <input type="hidden" name="section" value="registrations" />
+                                    <input type="hidden" name="id" th:value="${reg.id}" />
+                                    <input type="hidden" name="operation" value="approve" />
+                                    <select name="bedId" class="form-select form-select-sm" style="max-width: 190px;">
+                                        <option value="">Tự chọn giường phù hợp</option>
+                                        <option th:each="b : ${model.availableBedsList}" th:value="${b.bedId}" th:text="${b.displayLabel}"></option>
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-primary">Duyệt</button>
+                                </form>
+                                <form th:action="@{/Dormitory/Process}" method="post">
+                                    <input type="hidden" name="section" value="registrations" />
+                                    <input type="hidden" name="id" th:value="${reg.id}" />
+                                    <input type="hidden" name="operation" value="reject" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
+                                </form>
+                            </div>
+                            <form th:if="${isStudent && reg.status == 'pending'}" th:action="@{/Dormitory/Process}" method="post">
+                                <input type="hidden" name="section" value="registrations" />
+                                <input type="hidden" name="id" th:value="${reg.id}" />
+                                <input type="hidden" name="operation" value="registration-cancel" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Hủy đơn</button>
+                            </form>
+                            <a th:if="${reg.contractId != null}" th:href="@{/Dormitory/ContractView/{id}(id=${reg.contractId})}" class="btn btn-sm btn-outline-primary">Xem HĐ</a>
+                        </td>
+                    </tr>
+                    <tr th:if="${model.registrations.isEmpty()}">
+                        <td colspan="7" class="text-center text-muted py-4">Chưa có hồ sơ đăng ký nào.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. BÁO CÁO & THỐNG KÊ -->
+    <div th:if="${model.section == 'reports' && model.analytics != null}">
+        <div class="row row-cards mb-4">
+            <div class="col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Tổng phòng / giường</div><div class="h2 mb-0" th:text="${model.analytics.totalRooms + ' phòng / ' + model.analytics.totalBeds + ' giường'}">0</div></div></div></div>
+            <div class="col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Tỷ lệ lấp đầy</div><div class="h2 mb-0 text-primary" th:text="${model.analytics.occupancyRate + '%'}">0%</div></div></div></div>
+            <div class="col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Đã thu / Tổng hóa đơn</div><div class="h2 mb-0 text-success" th:text="${@ktxUtil.formatMoney(model.analytics.totalCollected) + ' ₫'}">0</div></div></div></div>
+            <div class="col-md-3"><div class="card card-sm"><div class="card-body"><div class="text-muted">Hoàn tất sửa chữa</div><div class="h2 mb-0 text-info" th:text="${model.analytics.repairResolutionRate + '%'}">0%</div></div></div></div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-header"><h3 class="card-title mb-0">Công suất theo Tòa nhà</h3></div>
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead><tr><th>Tòa nhà</th><th>Số phòng</th><th>Tổng giường</th><th>Đang ở</th><th>Còn trống</th><th>Tỷ lệ lấp đầy</th></tr></thead>
+                    <tbody>
+                    <tr th:each="bs : ${model.analytics.buildingStats}">
+                        <td class="fw-bold" th:text="${bs.buildingName + ' (' + bs.buildingCode + ')'}"></td>
+                        <td th:text="${bs.totalRooms}"></td>
+                        <td th:text="${bs.capacity}"></td>
+                        <td th:text="${bs.occupants}"></td>
+                        <td th:text="${bs.available}"></td>
+                        <td><span class="badge bg-primary-lt" th:text="${bs.rate + '%'}"></span></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. BẢNG DỮ LIỆU CHUNG CHO CÁC SECTION KHÁC -->
+    <div th:if="${!model.columns.isEmpty()}" class="card shadow-sm border-0 mb-4">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table">
+                <thead>
+                <tr>
+                    <th th:each="col : ${model.columns}" th:text="${col}">Cột</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${model.rows}">
+                    <td th:each="cell : ${r.cells}" th:text="${cell}">Giá trị</td>
+                    <td><span class="badge bg-azure-lt text-azure" th:text="${r.state}">Trạng thái</span></td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            <form th:each="act : ${r.actions}" th:action="@{/Dormitory/Process}" method="post" class="m-0">
+                                <input type="hidden" name="section" th:value="${model.section}" />
+                                <input type="hidden" name="id" th:value="${r.id}" />
+                                <input type="hidden" name="operation" th:value="${act.operation}" />
+                                <button type="submit" class="btn btn-sm"
+                                        th:classappend="${act.primary} ? 'btn-primary' : 'btn-outline-secondary'"
+                                        th:text="${act.label}">Action</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:if="${model.rows.isEmpty()}">
+                    <td th:attr="colspan=${model.columns.size() + 1}" class="text-center text-muted py-4">Chưa có dữ liệu.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 5. FORM TẠO MỚI ĐỘNG -->
+    <div th:if="${model.formTitle != null && !model.fields.isEmpty()}" class="card shadow-sm border-0">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title mb-0" th:text="${model.formTitle}">Thêm mới</h3>
+                <small class="text-muted" th:if="${model.formHelp != null}" th:text="${model.formHelp}"></small>
+            </div>
+        </div>
+        <div class="card-body">
+            <div th:if="${model.canRequestRoomTransfer}" class="alert alert-info mb-3">
+                Bạn đang ở tại <strong th:text="${model.currentResidentInfo}"></strong>. Gửi đơn bên dưới sẽ được xử lý dưới dạng <strong>Đề nghị đổi phòng</strong>.
+            </div>
+            <form th:action="@{/Dormitory/Create}" method="post" enctype="multipart/form-data" class="row g-3">
+                <input type="hidden" name="section" th:value="${model.section}" />
+                <input th:if="${model.canRequestRoomTransfer}" type="hidden" name="formType" value="room_transfer" />
+
+                <div class="col-md-6" th:each="f : ${model.fields}">
+                    <label class="form-label fw-semibold" th:text="${f.label}">Label</label>
+                    <select th:if="${f.type == 'select'}" th:name="${f.name}" class="form-select" th:required="${f.required}">
+                        <option th:each="opt : ${f.options}" th:value="${opt.value}" th:text="${opt.label}"></option>
+                    </select>
+                    <textarea th:if="${f.type == 'textarea'}" th:name="${f.name}" class="form-control" rows="2" th:required="${f.required}"></textarea>
+                    <input th:if="${f.type != 'select' && f.type != 'textarea'}"
+                           th:type="${f.type}" th:name="${f.name}" class="form-control" th:required="${f.required}" />
+                </div>
+
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="ti ti-device-floppy me-1"></i> Lưu / Gửi yêu cầu
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>

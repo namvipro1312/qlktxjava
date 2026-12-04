@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:fragment="layout(pageTitle, activeSection, content)">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e293b" />
+    <title th:text="${(pageTitle != null ? pageTitle : 'Ký túc xá') + ' · Quản lý Nội trú'}">Ký túc xá</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+</head>
+<body class="layout-fluid">
+<div class="page">
+    <aside class="navbar navbar-vertical navbar-expand-lg navbar-dark bg-dark border-end-0">
+        <div class="container-fluid">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <h1 class="navbar-brand navbar-brand-autodark py-2 my-0">
+                <a th:href="@{/Dormitory/Index}" class="d-flex align-items-center text-decoration-none text-white">
+                    <span class="avatar avatar-sm bg-primary text-white rounded me-2">
+                        <i class="ti ti-building-community fs-2"></i>
+                    </span>
+                    <span class="d-flex flex-column text-start">
+                        <strong class="fs-3 fw-bold text-white tracking-wide">QUẢN LÝ NỘI TRÚ</strong>
+                        <small class="text-white-50 fs-6">Ký túc xá Đại học (Java)</small>
+                    </span>
+                </a>
+            </h1>
+
+            <div class="collapse navbar-collapse" id="sidebar-menu">
+                <div class="px-3 py-2 my-2 rounded bg-dark-lt border border-white-10 d-flex align-items-center justify-content-between">
+                    <span class="badge fw-medium"
+                          th:classappend="${isStudent} ? 'bg-cyan-lt text-cyan' : 'bg-primary-lt text-primary'"
+                          th:text="${isStudent} ? 'Sinh viên Nội trú' : 'Ban Quản trị KTX'">Vai trò</span>
+                    <span class="badge bg-secondary-lt text-white-50">Java 21</span>
+                </div>
+
+                <!-- Menu Sinh viên -->
+                <ul class="navbar-nav pt-lg-2" th:if="${isStudent}">
+                    <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6">Cổng thông tin Nội trú</li>
+                    <li class="nav-item" th:classappend="${activeSection == ''} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Index}"><i class="ti ti-home me-2"></i> Bảng theo dõi tiến trình</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'registrations'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='registrations')}"><i class="ti ti-pencil-plus me-2"></i> Đăng ký &amp; Đổi phòng</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'contracts'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='contracts')}"><i class="ti ti-file-certificate me-2"></i> Hợp đồng Lưu trú</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'rooms'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='rooms')}"><i class="ti ti-bed me-2"></i> Tra cứu Buồng phòng</a>
+                    </li>
+
+                    <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6">Dịch vụ &amp; Tiện ích</li>
+                    <li class="nav-item" th:classappend="${activeSection == 'repairs'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='repairs')}"><i class="ti ti-tools me-2"></i> Báo hỏng &amp; Bảo trì</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'services'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='services')}"><i class="ti ti-sparkles me-2"></i> Đăng ký Dịch vụ</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'rules'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='rules')}"><i class="ti ti-book me-2"></i> Nội quy KTX</a>
+                    </li>
+
+                    <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6">Tài chính &amp; Thông tin</li>
+                    <li class="nav-item" th:classappend="${activeSection == 'payments'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='payments')}"><i class="ti ti-receipt-2 me-2"></i> Hóa đơn &amp; Thanh toán</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'deposits'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='deposits')}"><i class="ti ti-wallet me-2"></i> Tiền đặt cọc</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'notifications'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='notifications')}"><i class="ti ti-bell me-2"></i> Thông báo</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'violations'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='violations')}"><i class="ti ti-alert-triangle me-2"></i> Lịch sử Kỷ luật</a>
+                    </li>
+                </ul>
+
+                <!-- Menu Quản trị -->
+                <ul class="navbar-nav pt-lg-2" th:unless="${isStudent}">
+                    <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6">Điều hành &amp; Lưu trú</li>
+                    <li class="nav-item" th:classappend="${activeSection == ''} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Index}"><i class="ti ti-home me-2"></i> Bảng điều hành tổng quan</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'registrations'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='registrations')}"><i class="ti ti-pencil-plus me-2"></i> Thẩm định &amp; Phân bổ</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'contracts'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='contracts')}"><i class="ti ti-file-certificate me-2"></i> Hợp đồng &amp; Bàn giao</a>
+                    </li>
+
+                    <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6">Không gian &amp; Hạ tầng</li>
+                    <li class="nav-item" th:classappend="${activeSection == 'rooms'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='rooms')}"><i class="ti ti-bed me-2"></i> Sơ đồ Phòng &amp; Giường</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'buildings'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='buildings')}"><i class="ti ti-building me-2"></i> Tòa nhà KTX</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'assets'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='assets')}"><i class="ti ti-box me-2"></i> Kiểm kê Tài sản</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'meters'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='meters')}"><i class="ti ti-gauge me-2"></i> Đồng hồ Điện nước</a>
+                    </li>
+
+                    <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6">Vận hành &amp; Kỹ thuật</li>
+                    <li class="nav-item" th:classappend="${activeSection == 'services'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='services')}"><i class="ti ti-sparkles me-2"></i> Danh mục Dịch vụ</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'repairs'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='repairs')}"><i class="ti ti-tools me-2"></i> Quản lý Sửa chữa</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'rules'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='rules')}"><i class="ti ti-book me-2"></i> Nội quy KTX</a>
+                    </li>
+
+                    <li class="nav-item text-uppercase sidebar-group-header px-3 pt-3 pb-1 fs-6">Tài chính &amp; Hệ thống</li>
+                    <li class="nav-item" th:classappend="${activeSection == 'utilities'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='utilities')}"><i class="ti ti-bolt me-2"></i> Chỉ số Điện nước</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'payments'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='payments')}"><i class="ti ti-receipt-2 me-2"></i> Hóa đơn &amp; Thu phí</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'deposits'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='deposits')}"><i class="ti ti-wallet me-2"></i> Tiền đặt cọc</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'reports'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='reports')}"><i class="ti ti-chart-bar me-2"></i> Báo cáo KPI</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'violations'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='violations')}"><i class="ti ti-alert-triangle me-2"></i> Vi phạm Kỷ luật</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'notifications'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='notifications')}"><i class="ti ti-bell me-2"></i> Thông báo</a>
+                    </li>
+                    <li class="nav-item" th:classappend="${activeSection == 'users'} ? 'active'">
+                        <a class="nav-link py-2 text-white" th:href="@{/Dormitory/Workspace(section='users')}"><i class="ti ti-user-cog me-2"></i> Tài khoản &amp; Phân quyền</a>
+                    </li>
+                </ul>
+
+                <div class="mt-auto pt-3 border-top border-white-10">
+                    <div class="d-flex align-items-center p-2 rounded bg-dark-lt">
+                        <span class="avatar avatar-sm bg-primary text-white rounded-circle me-2 fw-bold"
+                              th:text="${displayName != null && !displayName.isEmpty() ? displayName.substring(0, 1) : 'Q'}">Q</span>
+                        <div class="flex-fill text-truncate me-2">
+                            <div class="text-white text-truncate fw-medium fs-5" th:text="${displayName}">User</div>
+                            <div class="text-white-50 fs-6" th:text="${isStudent} ? 'Sinh viên Nội trú' : 'Cán bộ Quản trị KTX'">Role</div>
+                        </div>
+                        <form th:action="@{/Account/Logout}" method="post" class="m-0">
+                            <button type="submit" class="btn btn-icon btn-ghost-light btn-sm text-white-50" title="Đăng xuất">
+                                <i class="ti ti-logout fs-2"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <div class="page-wrapper">
+        <header class="navbar navbar-expand-md d-none d-lg-flex d-print-none border-bottom bg-white sticky-top py-2">
+            <div class="container-xl">
+                <div class="d-flex align-items-center">
+                    <span class="text-muted fs-5 me-2">Ký túc xá</span>
+                    <span class="text-muted me-2">/</span>
+                    <span class="fw-bold text-dark fs-4" th:text="${pageTitle != null ? pageTitle : 'Tổng quan'}">Tổng quan</span>
+                </div>
+                <div class="navbar-nav flex-row order-md-last ms-auto align-items-center">
+                    <div class="d-flex align-items-center me-3">
+                        <div class="d-flex flex-column text-end">
+                            <span class="fw-semibold text-dark fs-5" th:text="${displayName}">User</span>
+                            <small class="text-muted fs-6" th:text="${isStudent} ? 'Sinh viên' : 'Quản trị viên'">Role</small>
+                        </div>
+                    </div>
+                    <form th:action="@{/Account/Logout}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">
+                            <i class="ti ti-logout me-1"></i> Đăng xuất
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </header>
+
+        <div class="page-body my-3">
+            <div class="container-xl">
+                <div th:if="${notice != null}" class="alert alert-success alert-dismissible fade show shadow-sm mb-3" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="ti ti-circle-check fs-1 text-success me-2"></i>
+                        <div th:text="${notice}"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <div th:if="${error != null}" class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert">
+                    <div class="d-flex align-items-center">
+                        <i class="ti ti-alert-triangle fs-1 text-danger me-2"></i>
+                        <div th:text="${error}"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div th:replace="${content}"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/js/tabler.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script th:src="@{/js/site.js}" defer></script>
+</body>
+</html>

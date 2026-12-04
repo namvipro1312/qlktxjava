@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <title th:text="'Hợp đồng ' + ${contract.contractCode}">Hợp đồng KTX</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css" />
+</head>
+<body class="bg-light py-4">
+<div class="container" style="max-width: 820px;">
+    <div class="mb-3 d-flex justify-content-between d-print-none">
+        <a th:href="@{/Dormitory/Workspace(section='contracts')}" class="btn btn-outline-secondary btn-sm">← Quay lại danh sách</a>
+        <button onclick="window.print()" class="btn btn-primary btn-sm">In hợp đồng</button>
+    </div>
+
+    <div class="card shadow-sm border-0 p-4">
+        <div class="text-center mb-4">
+            <h5 class="text-uppercase text-muted mb-1">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</h5>
+            <p class="fw-bold mb-3">Độc lập - Tự do - Hạnh phúc</p>
+            <h2 class="fw-bold text-uppercase">HỢP ĐỒNG LƯU TRÚ KÝ TÚC XÁ</h2>
+            <p class="text-muted" th:text="'Mã hợp đồng: ' + ${contract.contractCode}">Mã</p>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <h5 class="fw-bold">BÊN A (BAN QUẢN LÝ KTX)</h5>
+                <p class="mb-1">Đơn vị: Ban Quản lý Ký túc xá Đại học</p>
+                <p class="mb-0">Trạng thái: <span class="badge bg-primary-lt" th:text="${@ktxUtil.statusText(contract.status)}"></span></p>
+            </div>
+            <div class="col-md-6">
+                <h5 class="fw-bold">BÊN B (SINH VIÊN NỘI TRÚ)</h5>
+                <p class="mb-1">Họ tên: <strong th:text="${contract.student.user.fullName}"></strong></p>
+                <p class="mb-1">Mã SV: <strong th:text="${contract.student.studentCode}"></strong></p>
+                <p class="mb-0">Khoa: <span th:text="${contract.student.faculty}"></span></p>
+            </div>
+        </div>
+
+        <table class="table table-bordered mb-4">
+            <tbody>
+                <tr>
+                    <th class="bg-light" style="width: 35%;">Vị trí lưu trú</th>
+                    <td th:text="${contract.bed.room.building.name + ' · Phòng ' + contract.bed.room.roomNumber + ' · Giường ' + contract.bed.bedNumber}"></td>
+                </tr>
+                <tr>
+                    <th class="bg-light">Thời hạn hợp đồng</th>
+                    <td th:text="${contract.startDate + ' đến ' + contract.endDate}"></td>
+                </tr>
+                <tr>
+                    <th class="bg-light">Giá phòng hàng tháng</th>
+                    <td th:text="${@ktxUtil.formatMoney(contract.monthlyPrice)} + ' ₫/tháng'"></td>
+                </tr>
+                <tr>
+                    <th class="bg-light">Tiền đặt cọc</th>
+                    <td th:text="${@ktxUtil.formatMoney(contract.depositAmount)} + ' ₫'"></td>
+                </tr>
+                <tr>
+                    <th class="bg-light">Điều khoản</th>
+                    <td th:text="${contract.terms != null ? contract.terms : 'Tuân thủ nội quy KTX.'}"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="row text-center mt-4">
+            <div class="col-6">
+                <p class="fw-bold mb-5">ĐẠI DIỆN BÊN A</p>
+                <p class="text-muted">Ban Quản lý Ký túc xá</p>
+            </div>
+            <div class="col-6">
+                <p class="fw-bold mb-5">BÊN B (SINH VIÊN)</p>
+                <p class="fw-semibold" th:text="${contract.student.user.fullName}"></p>
+                <small class="text-muted" th:if="${contract.signedAt != null}" th:text="'Đã ký: ' + ${contract.signedAt}"></small>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đăng nhập · Quản lý Nội trú</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+</head>
+<body class="d-flex flex-column bg-light min-vh-100 justify-content-center py-4">
+<div class="container container-tight">
+    <div class="text-center mb-4">
+        <a th:href="@{/Account/Login}" class="navbar-brand d-inline-flex align-items-center text-decoration-none">
+            <span class="avatar avatar-md bg-primary text-white rounded me-2 shadow-sm">
+                <i class="ti ti-building-community fs-1"></i>
+            </span>
+            <span class="d-flex flex-column text-start">
+                <strong class="fs-2 fw-bold text-dark">QUẢN LÝ NỘI TRÚ</strong>
+                <small class="text-muted fs-6">Ký túc xá Đại học (Java Spring Boot)</small>
+            </span>
+        </a>
+    </div>
+
+    <div class="card card-md shadow-sm border-0">
+        <div class="card-body p-4">
+            <h2 class="card-title text-center mb-1 fs-3 fw-bold text-dark">Đăng nhập tài khoản</h2>
+            <p class="text-muted text-center mb-4 fs-6">Hệ thống quản lý chỗ ở và dịch vụ nội trú sinh viên.</p>
+
+            <div th:if="${errorMessage}" class="alert alert-danger py-2 mb-3 fs-6" th:text="${errorMessage}"></div>
+            <div th:if="${logoutMessage}" class="alert alert-success py-2 mb-3 fs-6" th:text="${logoutMessage}"></div>
+
+            <form th:action="@{/Account/Login}" method="post" autocomplete="off">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Tên đăng nhập</label>
+                    <div class="input-icon">
+                        <span class="input-icon-addon"><i class="ti ti-user fs-3"></i></span>
+                        <input id="loginUsername" name="username" type="text" class="form-control" required autofocus placeholder="Nhập tên đăng nhập (VD: admin, sv001)" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label class="form-label fw-semibold mb-0">Mật khẩu</label>
+                        <span class="text-muted fs-6">Mặc định: Demo@123</span>
+                    </div>
+                    <div class="input-icon">
+                        <span class="input-icon-addon"><i class="ti ti-lock fs-3"></i></span>
+                        <input id="loginPassword" name="password" type="password" class="form-control" required placeholder="Nhập mật khẩu" />
+                    </div>
+                </div>
+
+                <div class="form-footer mt-4">
+                    <button type="submit" class="btn btn-primary w-100 py-2 fs-5 fw-semibold shadow-sm">
+                        <i class="ti ti-login me-1"></i> Đăng nhập vào hệ thống
+                    </button>
+                </div>
+            </form>
+
+            <div class="hr-text text-muted my-4">Chọn nhanh tài khoản Demo</div>
+            <div class="row g-2">
+                <div class="col-6">
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100 py-2" onclick="fillDemo('admin', 'Demo@123')">
+                        <i class="ti ti-shield text-primary me-1"></i> <strong>Admin (Quản trị)</strong>
+                    </button>
+                </div>
+                <div class="col-6">
+                    <button type="button" class="btn btn-outline-info btn-sm w-100 py-2" onclick="fillDemo('sv001', 'Demo@123')">
+                        <i class="ti ti-school text-cyan me-1"></i> <strong>Sinh viên (sv001)</strong>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center text-muted mt-3 fs-6">
+        © 2026 Ban Quản lý Ký túc xá
+    </div>
+</div>
+<script>
+    function fillDemo(username, password) {
+        document.getElementById('loginUsername').value = username;
+        document.getElementById('loginPassword').value = password;
+        document.getElementById('loginUsername').focus();
+    }
+</script>
+</body>
+</html>
