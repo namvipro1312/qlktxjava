@@ -31,3 +31,5 @@ out/
 _doc_review/
 MinhChung_Trello/
 *.log
+.mysql-data/
+mysql_data/

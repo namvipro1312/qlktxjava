@@ -1023,14 +1023,14 @@ public class DormitoryService {
         analytics.occupancyRate = analytics.totalBeds > 0
                 ? Math.round((analytics.occupiedBeds * 1000.0) / analytics.totalBeds) / 10.0 : 0;
 
-        jdbcTemplate.query("SELECT building_name, building_code, total_rooms, bed_capacity, occupied_beds, available_beds FROM v_building_occupancy", rs -> {
+        jdbcTemplate.query("SELECT building_name, building_code, room_count, nominal_capacity, current_occupants, available_slots FROM v_building_occupancy", rs -> {
             BuildingOccupancyStat st = new BuildingOccupancyStat();
             st.buildingName = rs.getString("building_name");
             st.buildingCode = rs.getString("building_code");
-            st.totalRooms = rs.getInt("total_rooms");
-            st.capacity = rs.getInt("bed_capacity");
-            st.occupants = rs.getInt("occupied_beds");
-            st.available = rs.getInt("available_beds");
+            st.totalRooms = rs.getInt("room_count");
+            st.capacity = rs.getInt("nominal_capacity");
+            st.occupants = rs.getInt("current_occupants");
+            st.available = rs.getInt("available_slots");
             st.rate = st.capacity > 0 ? Math.round((st.occupants * 1000.0) / st.capacity) / 10.0 : 0;
             analytics.buildingStats.add(st);
         });
