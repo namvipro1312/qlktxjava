@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đăng ký tài khoản Sinh viên · Hệ thống Ký túc xá</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta20/dist/css/tabler.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+</head>
+<body class="d-flex flex-column min-vh-100" style="background: linear-gradient(135deg, #e3f2fd 0%, #f4f6f9 60%, #e8eef5 100%);">
+
+<header class="usmart-topbar d-flex align-items-center px-4 justify-content-between">
+    <div class="d-flex align-items-center">
+        <span class="avatar avatar-sm bg-white text-primary rounded-circle me-2 fw-bold">
+            <i class="ti ti-building-community fs-3"></i>
+        </span>
+        <div class="d-flex flex-column">
+            <span class="brand-title">TRƯỜNG ĐẠI HỌC VINH</span>
+            <span class="brand-sub">CỔNG THÔNG TIN KÝ TÚC XÁ SINH VIÊN</span>
+        </div>
+    </div>
+    <a th:href="@{/Account/Login}" class="btn btn-sm btn-light text-primary fw-semibold">
+        <i class="ti ti-login me-1"></i> Quay lại Đăng nhập
+    </a>
+</header>
+
+<div class="container my-auto py-4" style="max-width: 580px;">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom p-0">
+            <ul class="nav nav-tabs nav-fill w-100 border-0">
+                <li class="nav-item">
+                    <a class="nav-link fw-semibold py-3 text-muted" th:href="@{/Account/Login}">
+                        <i class="ti ti-login me-1"></i> Đăng nhập
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link active fw-bold py-3 text-primary border-bottom border-primary border-2" th:href="@{/Account/Register}">
+                        <i class="ti ti-user-plus me-1"></i> Đăng ký Sinh viên
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <div class="card-body p-4">
+            <h2 class="text-center mb-1 fs-3 fw-bold text-dark">Tạo tài khoản Sinh viên</h2>
+            <p class="text-muted text-center mb-4 fs-5">Đăng ký để gửi hồ sơ ở KTX và theo dõi hợp đồng, hóa đơn.</p>
+
+            <div th:if="${errorMessage}" class="alert alert-danger py-2 mb-3 fs-5" th:text="${errorMessage}"></div>
+
+            <form th:action="@{/Account/Register}" method="post" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Tên đăng nhập <span class="text-danger">*</span></label>
+                    <input type="text" name="username" class="form-control" required minlength="3" maxlength="50" placeholder="VD: sv202601" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Mã sinh viên <span class="text-danger">*</span></label>
+                    <input type="text" name="studentCode" class="form-control" required placeholder="VD: 2257480201" />
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
+                    <input type="text" name="fullName" class="form-control" required placeholder="VD: Nguyễn Văn A" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Giới tính</label>
+                    <select name="gender" class="form-select">
+                        <option value="male">Nam</option>
+                        <option value="female">Nữ</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Khoa / Viện</label>
+                    <input type="text" name="faculty" class="form-control" placeholder="VD: Công nghệ thông tin" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Số điện thoại</label>
+                    <input type="text" name="phone" class="form-control" placeholder="09xxxxxxxx" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label fw-semibold">Email</label>
+                    <input type="email" name="email" class="form-control" placeholder="sinhvien@vinhuni.edu.vn" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Mật khẩu <span class="text-danger">*</span></label>
+                    <input type="password" name="password" class="form-control" required minlength="6" placeholder="Ít nhất 6 ký tự" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Nhập lại mật khẩu <span class="text-danger">*</span></label>
+                    <input type="password" name="confirmPassword" class="form-control" required minlength="6" placeholder="Xác nhận mật khẩu" />
+                </div>
+
+                <div class="col-12 mt-4">
+                    <button type="submit" class="btn btn-primary w-100 py-2 fs-4 fw-semibold shadow-sm">
+                        <i class="ti ti-user-check me-1"></i> Hoàn tất đăng ký
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>

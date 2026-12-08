@@ -30,7 +30,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/Account/Login", "/Account/Denied", "/Home/Error").permitAll()
+                .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/Account/Login", "/Account/Register", "/Account/Denied", "/Home/Error").permitAll()
                 .anyRequest().authenticated()
             )
             .formLogin(form -> form

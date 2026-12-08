@@ -14,7 +14,14 @@ set "MYSQL_DATA=D:/ktxjava/ktx-java/mysql_data"
 set "JAVA_HOME=C:\Users\namde\.p2\pool\plugins\org.eclipse.justj.openjdk.hotspot.jre.full.win32.x86_64_25.0.4.v20260826-0822\jre"
 
 echo [1/3] Kiem tra va khoi dong MySQL 8.0 (cong 3306)...
-powershell -NoProfile -Command "if (-not (Test-NetConnection -ComputerName localhost -Port 3306 -InformationLevel Quiet -WarningAction SilentlyContinue)) { Start-Process -FilePath '%MYSQLD%' -ArgumentList '--no-defaults','--basedir=%MYSQL_BASE%','--datadir=%MYSQL_DATA%','--port=3306' -WindowStyle Minimized; Start-Sleep -Seconds 3 }"
+netstat -ano | findstr ":3306 " | findstr "LISTENING" >nul
+if errorlevel 1 (
+    start "MySQL 8.0 QLKTX" /min "%MYSQLD%" --no-defaults "--basedir=%MYSQL_BASE%" "--datadir=%MYSQL_DATA%" --port=3306
+    echo     Dang cho MySQL san sang...
+    timeout /t 4 /nobreak >nul
+) else (
+    echo     MySQL 8.0 da san sang tren cong 3306.
+)
 
 echo [2/3] Dang mo trinh duyet sau khi ung dung san sang...
 start "" cmd /c "timeout /t 6 /nobreak >nul & start http://localhost:8080"
