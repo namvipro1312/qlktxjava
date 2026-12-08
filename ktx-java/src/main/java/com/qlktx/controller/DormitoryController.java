@@ -42,6 +42,17 @@ public class DormitoryController {
         return "dormitory/contract";
     }
 
+    @GetMapping("/InvoiceView/{id}")
+    public String invoiceView(@PathVariable Long id,
+                              @AuthenticationPrincipal CustomUserPrincipal user,
+                              Model model) {
+        Map<String, Object> data = dormitoryService.getInvoiceForView(id, user);
+        model.addAllAttributes(data);
+        model.addAttribute("isStudent", user.isStudent());
+        model.addAttribute("displayName", user.getFullName());
+        return "dormitory/invoice";
+    }
+
     @GetMapping("/Workspace")
     public String workspace(@RequestParam(defaultValue = "rooms") String section,
                             @RequestParam(required = false) String station,
@@ -88,6 +99,9 @@ public class DormitoryController {
         String cleanSection = section.toLowerCase();
         if ("view-contract".equals(operation)) {
             return "redirect:/Dormitory/ContractView/" + id;
+        }
+        if ("view-invoice".equals(operation)) {
+            return "redirect:/Dormitory/InvoiceView/" + id;
         }
         if ("open-deposits".equals(operation)) {
             return "redirect:/Dormitory/Workspace?section=deposits";

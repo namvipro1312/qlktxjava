@@ -279,6 +279,28 @@ public class DormitoryService {
         return contract;
     }
 
+    public Map<String, Object> getInvoiceForView(Long id, CustomUserPrincipal user) {
+        Invoice inv = invoiceRepo.findById(id)
+                .orElseThrow(() -> new IllegalStateException("Không tìm thấy hóa đơn."));
+        if (user.isStudent() && !inv.getContract().getStudent().getUserId().equals(user.getUserId())) {
+            throw new AccessDeniedException("Bạn không có quyền xem hóa đơn này.");
+        }
+        List<InvoiceItem> items = invoiceItemRepo.findByInvoiceId(id);
+        List<Payment> payments = paymentRepo.findByInvoiceId(id);
+        BigDecimal[] bal = invoiceBalancesMap().getOrDefault(id, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
+        boolean hasPending = payments.stream().anyMatch(p -> "pending".equals(p.getStatus()));
+
+        Map<String, Object> map = new HashMap<>();
+        map.put("invoice", inv);
+        map.put("items", items);
+        map.put("payments", payments);
+        map.put("totalAmount", bal[0]);
+        map.put("paidAmount", bal[1]);
+        map.put("balanceAmount", bal[2]);
+        map.put("hasPendingPayment", hasPending);
+        return map;
+    }
+
     @Transactional
     public ModuleViewModel buildWorkspace(String section, String station, CustomUserPrincipal user) {
         boolean isStudent = user.isStudent();
@@ -782,6 +804,7 @@ public class DormitoryService {
             else stats.unpaidCount++;
 
             List<RowActionViewModel> actions = new ArrayList<>();
+            actions.add(new RowActionViewModel("Chi tiết / QR", "view-invoice", false));
             boolean hasPending = pendingPaymentInvoices.contains(inv.getId());
             if (isStudent && vals[2].compareTo(BigDecimal.ZERO) > 0 && !hasPending) {
                 actions.add(new RowActionViewModel("Thanh toán / Báo chuyển khoản", "payment-request", true));
@@ -1694,6 +1717,120 @@ public class DormitoryService {
                 v.setResolvedAt(LocalDateTime.now());
                 v.setResolutionNote("Đã xử lý bởi ban quản lý.");
                 violationRepo.save(v);
+            }
+            case "violation-invoice" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                StudentViolation v = violationRepo.findById(id).orElseThrow();
+                if (v.getFineAmount().compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalStateException("Biên bản không có tiền phạt.");
+                }
+                if (violationInvoiceRepo.findById(id).isPresent()) {
+                    throw new IllegalStateException("Khoản phạt đã được đưa vào hóa đơn.");
+                }
+                Contract targetContract = v.getContractId() != null
+                        ? contractRepo.findById(v.getContractId()).orElse(null)
+                        : contractRepo.findByStudentIdAndStatusOrderByStartDateDesc(v.getStudentId(), "active").stream().findFirst().orElse(null);
+                if (targetContract == null) {
+                    throw new IllegalStateException("Sinh viên chưa có hợp đồng hoạt động để gắn hóa đơn.");
+                }
+                LocalDate ps = LocalDate.now().withDayOfMonth(1);
+                LocalDate pe = ps.plusMonths(1);
+                Invoice inv = invoiceRepo.findByContractIdOrderByIssuedAtDesc(targetContract.getId()).stream()
+                        .filter(i -> ps.equals(i.getPeriodStart()) && pe.equals(i.getPeriodEnd()))
+                        .findFirst()
+                        .orElseGet(() -> {
+                            Invoice ni = new Invoice();
+                            ni.setInvoiceCode("HD-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-"
+                                    + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
+                            ni.setContractId(targetContract.getId());
+                            ni.setPeriodStart(ps);
+                            ni.setPeriodEnd(pe);
+                            ni.setDueDate(pe.plusDays(10));
+                            ni.setStatus("issued");
+                            ni.setNote("Phí lưu trú và khoản phát sinh");
+                            return invoiceRepo.save(ni);
+                        });
+                if ("paid".equals(inv.getStatus()) || "void".equals(inv.getStatus())) {
+                    throw new IllegalStateException("Hóa đơn kỳ hiện tại đã khóa.");
+                }
+                InvoiceItem fineItem = new InvoiceItem();
+                fineItem.setInvoiceId(inv.getId());
+                fineItem.setItemType("fine");
+                fineItem.setDescription("Khoản phạt " + v.getViolationCode() + " · " + v.getTitle());
+                fineItem.setQuantity(BigDecimal.ONE);
+                fineItem.setUnitPrice(v.getFineAmount());
+                fineItem.setAmount(v.getFineAmount());
+                fineItem = invoiceItemRepo.save(fineItem);
+
+                ViolationInvoiceItem link = new ViolationInvoiceItem();
+                link.setViolationId(id);
+                link.setInvoiceItemId(fineItem.getId());
+                violationInvoiceRepo.save(link);
+                return "Đã đưa khoản phạt vào hóa đơn " + inv.getInvoiceCode();
+            }
+            case "room-edit" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                Room r = roomRepo.findById(id).orElseThrow();
+                if (form.get("price") != null && !form.get("price").isBlank()) {
+                    BigDecimal newPrice = new BigDecimal(form.get("price"));
+                    if (newPrice.compareTo(BigDecimal.ZERO) > 0) r.setMonthlyPrice(newPrice);
+                }
+                if (form.get("roomType") != null && !form.get("roomType").isBlank()) {
+                    r.setRoomType(form.get("roomType").trim());
+                }
+                if (form.get("capacity") != null && !form.get("capacity").isBlank()) {
+                    int newCap = Integer.parseInt(form.get("capacity"));
+                    if (newCap >= 1 && newCap <= 16 && newCap != r.getCapacity()) {
+                        if (newCap > r.getCapacity()) {
+                            for (int b = r.getCapacity() + 1; b <= newCap; b++) {
+                                Bed nb = new Bed();
+                                nb.setRoomId(r.getId());
+                                nb.setBedNumber(String.format("G%02d", b));
+                                nb.setStatus("available");
+                                bedRepo.save(nb);
+                            }
+                        } else {
+                            List<Bed> toRemove = r.getBeds().stream()
+                                    .sorted(Comparator.comparing(Bed::getBedNumber).reversed())
+                                    .limit(r.getCapacity() - newCap).toList();
+                            for (Bed b : toRemove) {
+                                if ("occupied".equals(b.getStatus())) {
+                                    throw new IllegalStateException("Không thể giảm sức chứa vì giường " + b.getBedNumber() + " đang có người ở.");
+                                }
+                                bedRepo.delete(b);
+                            }
+                        }
+                        r.setCapacity(newCap);
+                    }
+                }
+                r.setUpdatedAt(LocalDateTime.now());
+                roomRepo.save(r);
+                return "Đã cập nhật thông tin phòng " + r.getRoomNumber();
+            }
+            case "contract-amend" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                Contract c = contractRepo.findById(id).orElseThrow();
+                LocalDate newEnd = LocalDate.parse(form.get("newEndDate"));
+                if (!newEnd.isAfter(c.getEndDate())) {
+                    throw new IllegalStateException("Ngày kết thúc mới phải sau ngày kết thúc hiện tại.");
+                }
+                LocalDate oldEnd = c.getEndDate();
+                c.setEndDate(newEnd);
+                contractRepo.save(c);
+
+                ContractAmendment amend = new ContractAmendment();
+                amend.setContractId(c.getId());
+                amend.setAmendmentCode("PL-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-"
+                        + UUID.randomUUID().toString().substring(0, 4).toUpperCase());
+                amend.setAmendmentType("renewal");
+                amend.setOldValues("{\"endDate\":\"" + oldEnd + "\"}");
+                amend.setNewValues("{\"endDate\":\"" + newEnd + "\"}");
+                amend.setReason(form.getOrDefault("reason", "Gia hạn thời gian lưu trú"));
+                amend.setEffectiveDate(LocalDate.now());
+                amend.setCreatedByUserId(user.getUserId());
+                amend.setSignedAt(LocalDateTime.now());
+                amendmentRepo.save(amend);
+                return "Đã gia hạn hợp đồng " + c.getContractCode() + " đến " + newEnd;
             }
             case "notification-read" -> {
                 Notification n = notificationRepo.findById(id).orElseThrow();

@@ -8,6 +8,8 @@ import com.qlktx.repository.RoleRepository;
 import com.qlktx.repository.StudentRepository;
 import com.qlktx.repository.UserRepository;
 import com.qlktx.repository.UserRoleRepository;
+import com.qlktx.service.CustomUserPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
 
@@ -130,6 +133,74 @@ public class AccountController {
         studentRepo.save(s);
 
         return "redirect:/Account/Login?registered=true";
+    }
+
+    @GetMapping("/Profile")
+    public String profile(@AuthenticationPrincipal CustomUserPrincipal principal, Model model) {
+        User u = userRepo.findById(principal.getUserId()).orElseThrow();
+        Student st = studentRepo.findByUserId(u.getId()).orElse(null);
+        model.addAttribute("user", u);
+        model.addAttribute("student", st);
+        model.addAttribute("isStudent", principal.isStudent());
+        model.addAttribute("displayName", u.getFullName());
+        return "account/profile";
+    }
+
+    @PostMapping("/Profile")
+    @Transactional
+    public String updateProfile(@AuthenticationPrincipal CustomUserPrincipal principal,
+                                @RequestParam String fullName,
+                                @RequestParam(required = false) String email,
+                                @RequestParam(required = false) String phone,
+                                @RequestParam(required = false) String faculty,
+                                @RequestParam(required = false) Integer courseYear,
+                                @RequestParam(required = false) String emergencyContactName,
+                                @RequestParam(required = false) String emergencyContactPhone,
+                                RedirectAttributes redirectAttributes) {
+        User u = userRepo.findById(principal.getUserId()).orElseThrow();
+        if (fullName != null && !fullName.isBlank()) u.setFullName(fullName.trim());
+        u.setEmail(email != null && !email.isBlank() ? email.trim() : null);
+        u.setPhone(phone != null && !phone.isBlank() ? phone.trim() : null);
+        u.setUpdatedAt(LocalDateTime.now());
+        userRepo.save(u);
+
+        studentRepo.findByUserId(u.getId()).ifPresent(st -> {
+            if (faculty != null && !faculty.isBlank()) st.setFaculty(faculty.trim());
+            if (courseYear != null && courseYear > 0) st.setCourseYear(courseYear);
+            st.setEmergencyContactName(emergencyContactName);
+            st.setEmergencyContactPhone(emergencyContactPhone);
+            studentRepo.save(st);
+        });
+
+        redirectAttributes.addFlashAttribute("notice", "Đã cập nhật thông tin hồ sơ cá nhân.");
+        return "redirect:/Account/Profile";
+    }
+
+    @PostMapping("/ChangePassword")
+    @Transactional
+    public String changePassword(@AuthenticationPrincipal CustomUserPrincipal principal,
+                                 @RequestParam String currentPassword,
+                                 @RequestParam String newPassword,
+                                 @RequestParam String confirmPassword,
+                                 RedirectAttributes redirectAttributes) {
+        User u = userRepo.findById(principal.getUserId()).orElseThrow();
+        if (!passwordEncoder.matches(currentPassword, u.getPasswordHash())) {
+            redirectAttributes.addFlashAttribute("error", "Mật khẩu hiện tại không đúng.");
+            return "redirect:/Account/Profile";
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            redirectAttributes.addFlashAttribute("error", "Mật khẩu mới phải có ít nhất 6 ký tự.");
+            return "redirect:/Account/Profile";
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            redirectAttributes.addFlashAttribute("error", "Mật khẩu xác nhận không khớp.");
+            return "redirect:/Account/Profile";
+        }
+        u.setPasswordHash(passwordEncoder.encode(newPassword));
+        u.setUpdatedAt(LocalDateTime.now());
+        userRepo.save(u);
+        redirectAttributes.addFlashAttribute("notice", "Đã đổi mật khẩu thành công.");
+        return "redirect:/Account/Profile";
     }
 
     @GetMapping("/Denied")

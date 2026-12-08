@@ -26,8 +26,8 @@
                 <i class="ti ti-building-community fs-3"></i>
             </span>
             <div class="d-flex flex-column">
-                <span class="brand-title">TRƯỜNG ĐẠI HỌC VINH</span>
-                <span class="brand-sub">HỆ THỐNG QUẢN LÝ KÝ TÚC XÁ</span>
+                <span class="brand-title">QUẢN LÝ KÝ TÚC XÁ</span>
+                <span class="brand-sub">HỆ THỐNG NỘI TRÚ SINH VIÊN</span>
             </div>
         </a>
         <div class="topbar-divider d-none d-md-block"></div>
@@ -43,9 +43,11 @@
             <i class="ti ti-bell fs-2"></i>
         </a>
         <div class="d-flex align-items-center bg-white bg-opacity-10 rounded px-2 py-1">
-            <span class="avatar avatar-xs bg-white text-primary rounded-circle fw-bold me-2"
-                  th:text="${displayName != null && !displayName.isEmpty() ? displayName.substring(0, 1) : 'U'}">U</span>
-            <span class="text-white fw-semibold fs-5 d-none d-sm-inline me-2" th:text="${displayName}">User</span>
+            <a th:href="@{/Account/Profile}" class="d-flex align-items-center text-decoration-none me-2" title="Hồ sơ cá nhân & Đổi mật khẩu">
+                <span class="avatar avatar-xs bg-white text-primary rounded-circle fw-bold me-2"
+                      th:text="${displayName != null && !displayName.isEmpty() ? displayName.substring(0, 1) : 'U'}">U</span>
+                <span class="text-white fw-semibold fs-5 d-none d-sm-inline" th:text="${displayName}">User</span>
+            </a>
             <form th:action="@{/Account/Logout}" method="post" class="m-0">
                 <button type="submit" class="btn btn-sm btn-light text-primary fw-semibold py-1 px-2" title="Đăng xuất">
                     <i class="ti ti-logout"></i> <span class="d-none d-md-inline">Thoát</span>
@@ -83,6 +85,7 @@
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'deposits'} ? 'active'" th:href="@{/Dormitory/Workspace(section='deposits')}"><i class="ti ti-wallet"></i><span>Tra cứu Tiền cọc</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'notifications'} ? 'active'" th:href="@{/Dormitory/Workspace(section='notifications')}"><i class="ti ti-bell"></i><span>Thông báo KTX</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'violations'} ? 'active'" th:href="@{/Dormitory/Workspace(section='violations')}"><i class="ti ti-alert-triangle"></i><span>Lịch sử Kỷ luật</span></a></li>
+            <li><a class="usmart-nav-link" th:classappend="${activeSection == 'profile'} ? 'active'" th:href="@{/Account/Profile}"><i class="ti ti-user-circle"></i><span>Hồ sơ &amp; Đổi mật khẩu</span></a></li>
         </ul>
 
         <!-- Menu Quản trị -->
@@ -111,6 +114,7 @@
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'violations'} ? 'active'" th:href="@{/Dormitory/Workspace(section='violations')}"><i class="ti ti-alert-triangle"></i><span>Vi phạm Kỷ luật</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'notifications'} ? 'active'" th:href="@{/Dormitory/Workspace(section='notifications')}"><i class="ti ti-bell"></i><span>Thông báo</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'users'} ? 'active'" th:href="@{/Dormitory/Workspace(section='users')}"><i class="ti ti-user-cog"></i><span>Tài khoản &amp; Phân quyền</span></a></li>
+            <li><a class="usmart-nav-link" th:classappend="${activeSection == 'profile'} ? 'active'" th:href="@{/Account/Profile}"><i class="ti ti-user-circle"></i><span>Hồ sơ &amp; Đổi mật khẩu</span></a></li>
         </ul>
 
         <!-- Sidebar Filter Input (giống góc dưới trái trong ảnh mẫu) -->

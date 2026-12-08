@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout('Hồ sơ cá nhân & Mật khẩu', 'profile', ~{::content})}">
+<body>
+<div th:fragment="content">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="page-title mb-1">Hồ sơ cá nhân &amp; Bảo mật</h2>
+            <p class="text-muted mb-0">Cập nhật thông tin liên hệ và đổi mật khẩu tài khoản.</p>
+        </div>
+        <span class="badge bg-primary-lt fs-5 px-3 py-2" th:text="${user.username}">username</span>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card shadow-sm">
+                <div class="card-header"><h3 class="card-title mb-0"><i class="ti ti-user-edit me-2 text-primary"></i>Thông tin cá nhân</h3></div>
+                <div class="card-body">
+                    <form th:action="@{/Account/Profile}" method="post" class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tên đăng nhập</label>
+                            <input type="text" class="form-control bg-light" th:value="${user.username}" readonly />
+                        </div>
+                        <div class="col-md-6" th:if="${student != null}">
+                            <label class="form-label fw-semibold">Mã sinh viên</label>
+                            <input type="text" class="form-control bg-light" th:value="${student.studentCode}" readonly />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
+                            <input type="text" name="fullName" class="form-control" th:value="${user.fullName}" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Số điện thoại</label>
+                            <input type="text" name="phone" class="form-control" th:value="${user.phone}" placeholder="09xxxxxxxx" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Email</label>
+                            <input type="email" name="email" class="form-control" th:value="${user.email}" placeholder="email@ktx.edu.vn" />
+                        </div>
+
+                        <th:block th:if="${student != null}">
+                            <div class="col-md-8">
+                                <label class="form-label fw-semibold">Khoa / Viện</label>
+                                <input type="text" name="faculty" class="form-control" th:value="${student.faculty}" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Khóa / Năm học</label>
+                                <input type="number" name="courseYear" class="form-control" min="1" max="6" th:value="${student.courseYear}" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Người liên hệ khẩn cấp</label>
+                                <input type="text" name="emergencyContactName" class="form-control" th:value="${student.emergencyContactName}" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">SĐT liên hệ khẩn cấp</label>
+                                <input type="text" name="emergencyContactPhone" class="form-control" th:value="${student.emergencyContactPhone}" />
+                            </div>
+                        </th:block>
+
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="ti ti-device-floppy me-1"></i> Lưu thông tin
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-header"><h3 class="card-title mb-0"><i class="ti ti-key me-2 text-warning"></i>Đổi mật khẩu</h3></div>
+                <div class="card-body">
+                    <form th:action="@{/Account/ChangePassword}" method="post" class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Mật khẩu hiện tại</label>
+                            <input type="password" name="currentPassword" class="form-control" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Mật khẩu mới (ít nhất 6 ký tự)</label>
+                            <input type="password" name="newPassword" class="form-control" minlength="6" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Nhập lại mật khẩu mới</label>
+                            <input type="password" name="confirmPassword" class="form-control" minlength="6" required />
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-warning w-100">
+                                <i class="ti ti-lock-check me-1"></i> Cập nhật mật khẩu
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

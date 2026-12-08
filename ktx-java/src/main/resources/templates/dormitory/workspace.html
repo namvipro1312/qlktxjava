@@ -31,15 +31,40 @@
 
     <!-- 1. MA TRẬN PHÒNG & GIƯỜNG -->
     <div th:if="${model.section == 'rooms'}">
-        <div th:each="bg : ${model.roomGroups}" class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-dark text-white d-flex justify-content-between">
+        <div class="card shadow-sm mb-3">
+            <div class="card-body py-2">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-4">
+                        <input type="text" id="roomSearchInput" class="form-control form-control-sm" placeholder="Tìm số phòng (VD: A-101, B-202)..." oninput="filterRooms()" />
+                    </div>
+                    <div class="col-md-4">
+                        <select id="roomBuildingFilter" class="form-select form-select-sm" onchange="filterRooms()">
+                            <option value="">Tất cả tòa nhà</option>
+                            <option th:each="bg : ${model.roomGroups}" th:value="${bg.buildingCode}" th:text="${bg.buildingName}"></option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <select id="roomStatusFilter" class="form-select form-select-sm" onchange="filterRooms()">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="available">Còn chỗ (Sẵn sàng)</option>
+                            <option value="full">Đã đầy</option>
+                            <option value="maintenance">Đang bảo trì</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div th:each="bg : ${model.roomGroups}" class="card shadow-sm border-0 mb-4 room-building-group" th:attr="data-building=${bg.buildingCode}">
+            <div class="card-header bg-primary text-white d-flex justify-content-between">
                 <h3 class="card-title mb-0" th:text="${bg.buildingName + ' (' + bg.buildingCode + ')'}">Tòa nhà</h3>
             </div>
             <div class="card-body">
                 <div th:each="fl : ${bg.floors}" class="mb-4">
                     <h4 class="text-uppercase text-muted fw-bold fs-5 mb-2" th:text="'Tầng ' + ${fl.floorNumber}">Tầng</h4>
                     <div class="row g-3">
-                        <div class="col-md-6 col-xl-4" th:each="rm : ${fl.rooms}">
+                        <div class="col-md-6 col-xl-4 room-card-item" th:each="rm : ${fl.rooms}"
+                             th:attr="data-room=${rm.roomNumber},data-status=${rm.status},data-building=${bg.buildingCode}">
                             <div class="card border h-100">
                                 <div class="card-header py-2 d-flex justify-content-between align-items-center">
                                     <div>
@@ -61,15 +86,19 @@
                                               th:title="${bed.occupantName != null ? bed.occupantName + ' (' + bed.occupantCode + ')' : 'Giường trống'}"
                                               th:text="${bed.bedNumber}">G01</span>
                                     </div>
-                                    <div th:if="${!isStudent}" class="d-flex gap-1 pt-2 border-top">
-                                        <form th:action="@{/Dormitory/Process}" method="post" class="m-0">
+                                    <div class="d-flex flex-wrap gap-1 pt-2 border-top">
+                                        <button type="button" class="btn btn-xs btn-outline-primary" data-bs-toggle="modal"
+                                                th:attr="data-bs-target='#roomModal-' + ${rm.id}">
+                                            <i class="ti ti-eye me-1"></i>Chi tiết
+                                        </button>
+                                        <form th:if="${!isStudent}" th:action="@{/Dormitory/Process}" method="post" class="m-0">
                                             <input type="hidden" name="section" value="rooms" />
                                             <input type="hidden" name="id" th:value="${rm.id}" />
                                             <input type="hidden" name="operation" th:value="${rm.status == 'maintenance' ? 'room-open' : 'room-maintenance'}" />
                                             <button type="submit" class="btn btn-xs btn-outline-warning"
                                                     th:text="${rm.status == 'maintenance' ? 'Mở lại phòng' : 'Bảo trì'}"></button>
                                         </form>
-                                        <form th:if="${rm.status == 'available'}" th:action="@{/Dormitory/Process}" method="post" class="m-0">
+                                        <form th:if="${!isStudent && rm.status == 'available'}" th:action="@{/Dormitory/Process}" method="post" class="m-0">
                                             <input type="hidden" name="section" value="rooms" />
                                             <input type="hidden" name="id" th:value="${rm.id}" />
                                             <input type="hidden" name="operation" value="room-close" />
@@ -78,11 +107,88 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <!-- Modal Chi tiết phòng & Sửa phòng -->
+                            <div class="modal fade" th:id="'roomModal-' + ${rm.id}" tabindex="-1">
+                                <div class="modal-dialog modal-lg">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title fw-bold" th:text="'Chi tiết phòng ' + ${rm.roomNumber} + ' (' + ${bg.buildingName} + ')'">Phòng</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <div class="mb-3 d-flex flex-wrap gap-2">
+                                                <span class="badge bg-primary-lt" th:text="${rm.roomType}">Loại</span>
+                                                <span class="badge bg-info-lt" th:text="'Giá: ' + ${@ktxUtil.formatMoney(rm.monthlyPrice)} + ' ₫/tháng'">Giá</span>
+                                                <span class="badge bg-light text-dark" th:each="am : ${rm.amenities}" th:text="${am}">Tiện nghi</span>
+                                            </div>
+                                            <h6 class="fw-bold mb-2">Danh sách sinh viên đang lưu trú</h6>
+                                            <div class="table-responsive mb-3">
+                                                <table class="table table-sm table-bordered">
+                                                    <thead><tr><th>Giường</th><th>Họ tên</th><th>Mã SV</th><th>Khoa</th><th>SĐT</th><th>Hợp đồng</th></tr></thead>
+                                                    <tbody>
+                                                    <tr th:each="st : ${rm.students}">
+                                                        <td class="fw-bold" th:text="${st.bedNumber}">G01</td>
+                                                        <td th:text="${st.fullName}">Tên</td>
+                                                        <td th:text="${st.studentCode}">Mã</td>
+                                                        <td th:text="${st.faculty}">Khoa</td>
+                                                        <td th:text="${st.phone != null ? st.phone : '—'}">SĐT</td>
+                                                        <td th:text="${st.contractCode + ' (đến ' + st.endDate + ')'}">HĐ</td>
+                                                    </tr>
+                                                    <tr th:if="${rm.students.isEmpty()}">
+                                                        <td colspan="6" class="text-center text-muted">Hiện chưa có sinh viên nào ở phòng này.</td>
+                                                    </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div th:if="${!isStudent}" class="border-top pt-3">
+                                                <h6 class="fw-bold mb-2">Cập nhật thông tin phòng</h6>
+                                                <form th:action="@{/Dormitory/Process}" method="post" class="row g-2">
+                                                    <input type="hidden" name="section" value="rooms" />
+                                                    <input type="hidden" name="id" th:value="${rm.id}" />
+                                                    <input type="hidden" name="operation" value="room-edit" />
+                                                    <div class="col-md-4">
+                                                        <label class="form-label fs-6">Loại phòng</label>
+                                                        <input type="text" name="roomType" class="form-control form-control-sm" th:value="${rm.roomType}" />
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label fs-6">Giá thuê (₫/tháng)</label>
+                                                        <input type="number" name="price" class="form-control form-control-sm" th:value="${rm.monthlyPrice.longValue()}" />
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label fs-6">Số giường (1-16)</label>
+                                                        <input type="number" name="capacity" class="form-control form-control-sm" min="1" max="16" th:value="${rm.capacity}" />
+                                                    </div>
+                                                    <div class="col-12 mt-2">
+                                                        <button type="submit" class="btn btn-sm btn-primary">Lưu chỉnh sửa phòng</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+        <script>
+            function filterRooms() {
+                const q = (document.getElementById('roomSearchInput')?.value || '').trim().toLowerCase();
+                const b = document.getElementById('roomBuildingFilter')?.value || '';
+                const s = document.getElementById('roomStatusFilter')?.value || '';
+                document.querySelectorAll('.room-card-item').forEach(card => {
+                    const matchQ = !q || card.dataset.room.toLowerCase().includes(q);
+                    const matchB = !b || card.dataset.building === b;
+                    const matchS = !s || card.dataset.status === s;
+                    card.style.display = (matchQ && matchB && matchS) ? '' : 'none';
+                });
+                document.querySelectorAll('.room-building-group').forEach(grp => {
+                    grp.style.display = (!b || grp.dataset.building === b) ? '' : 'none';
+                });
+            }
+        </script>
     </div>
 
     <!-- 2. ĐĂNG KÝ & XÉT DUYỆT PHÒNG -->
@@ -216,6 +322,40 @@
                                         th:classappend="${act.primary} ? 'btn-primary' : 'btn-outline-secondary'"
                                         th:text="${act.label}">Action</button>
                             </form>
+                            <button th:if="${model.section == 'contracts' && !isStudent}" type="button"
+                                    class="btn btn-sm btn-outline-info" data-bs-toggle="modal"
+                                    th:attr="data-bs-target='#amendModal-' + ${r.id}">Gia hạn HĐ</button>
+                        </div>
+
+                        <!-- Modal Gia hạn hợp đồng -->
+                        <div th:if="${model.section == 'contracts' && !isStudent}" class="modal fade" th:id="'amendModal-' + ${r.id}" tabindex="-1">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title fw-bold">Gia hạn hợp đồng lưu trú</h5>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                    </div>
+                                    <form th:action="@{/Dormitory/Process}" method="post">
+                                        <div class="modal-body row g-3">
+                                            <input type="hidden" name="section" value="contracts" />
+                                            <input type="hidden" name="id" th:value="${r.id}" />
+                                            <input type="hidden" name="operation" value="contract-amend" />
+                                            <div class="col-12">
+                                                <label class="form-label fw-semibold">Ngày kết thúc mới</label>
+                                                <input type="date" name="newEndDate" class="form-control" required />
+                                            </div>
+                                            <div class="col-12">
+                                                <label class="form-label fw-semibold">Lý do gia hạn</label>
+                                                <input type="text" name="reason" class="form-control" value="Gia hạn thời gian lưu trú học kỳ tiếp theo" />
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+                                            <button type="submit" class="btn btn-primary">Xác nhận gia hạn</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
                         </div>
                     </td>
                 </tr>
