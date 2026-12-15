@@ -80,17 +80,31 @@ public class AccountController {
         String cleanUser = username == null ? "" : username.trim();
         String cleanName = fullName == null ? "" : fullName.trim();
         String cleanCode = studentCode == null ? "" : studentCode.trim().toUpperCase();
+        String cleanEmail = (email != null && !email.isBlank()) ? email.trim() : null;
+        String cleanPhone = (phone != null && !phone.isBlank()) ? phone.trim() : null;
 
-        if (cleanUser.length() < 3 || cleanUser.length() > 50) {
-            model.addAttribute("errorMessage", "Tên đăng nhập phải từ 3 đến 50 ký tự.");
+        model.addAttribute("username", cleanUser);
+        model.addAttribute("fullName", cleanName);
+        model.addAttribute("studentCode", cleanCode);
+        model.addAttribute("gender", gender);
+        model.addAttribute("faculty", faculty);
+        model.addAttribute("email", email);
+        model.addAttribute("phone", phone);
+
+        if (cleanUser.length() < 3 || cleanUser.length() > 50 || cleanUser.contains(" ")) {
+            model.addAttribute("errorMessage", "Tên đăng nhập phải từ 3 đến 50 ký tự và không chứa khoảng trắng.");
             return "account/register";
         }
         if (userRepo.existsByUsername(cleanUser)) {
             model.addAttribute("errorMessage", "Tên đăng nhập '" + cleanUser + "' đã tồn tại.");
             return "account/register";
         }
-        if (studentRepo.findByStudentCode(cleanCode).isPresent()) {
-            model.addAttribute("errorMessage", "Mã sinh viên '" + cleanCode + "' đã được đăng ký.");
+        if (cleanEmail != null && userRepo.existsByEmail(cleanEmail)) {
+            model.addAttribute("errorMessage", "Email '" + cleanEmail + "' đã được sử dụng cho tài khoản khác.");
+            return "account/register";
+        }
+        if (cleanCode.isEmpty() || studentRepo.findByStudentCode(cleanCode).isPresent()) {
+            model.addAttribute("errorMessage", "Mã sinh viên '" + cleanCode + "' không hợp lệ hoặc đã được đăng ký.");
             return "account/register";
         }
         if (password == null || password.length() < 6) {
@@ -102,37 +116,42 @@ public class AccountController {
             return "account/register";
         }
 
-        User u = new User();
-        u.setUsername(cleanUser);
-        u.setFullName(cleanName);
-        u.setEmail(email != null && !email.isBlank() ? email.trim() : null);
-        u.setPhone(phone != null && !phone.isBlank() ? phone.trim() : null);
-        u.setPasswordHash(passwordEncoder.encode(password));
-        u.setActive(true);
-        u = userRepo.save(u);
+        try {
+            User u = new User();
+            u.setUsername(cleanUser);
+            u.setFullName(cleanName);
+            u.setEmail(cleanEmail);
+            u.setPhone(cleanPhone);
+            u.setPasswordHash(passwordEncoder.encode(password));
+            u.setActive(true);
+            u = userRepo.save(u);
 
-        Role studentRole = roleRepo.findByCode("student").orElseGet(() -> {
-            Role r = new Role();
-            r.setCode("student");
-            r.setName("Sinh viên");
-            return roleRepo.save(r);
-        });
+            Role studentRole = roleRepo.findByCode("student").orElseGet(() -> {
+                Role r = new Role();
+                r.setCode("student");
+                r.setName("Sinh viên");
+                return roleRepo.save(r);
+            });
 
-        UserRole ur = new UserRole();
-        ur.setUserId(u.getId());
-        ur.setRoleId(studentRole.getId());
-        ur.setAssignedAt(LocalDateTime.now());
-        userRoleRepo.save(ur);
+            UserRole ur = new UserRole();
+            ur.setUserId(u.getId());
+            ur.setRoleId(studentRole.getId());
+            ur.setAssignedAt(LocalDateTime.now());
+            userRoleRepo.save(ur);
 
-        Student s = new Student();
-        s.setUserId(u.getId());
-        s.setStudentCode(cleanCode);
-        s.setGender("female".equals(gender) ? "female" : "male");
-        s.setFaculty(faculty != null && !faculty.isBlank() ? faculty.trim() : "Công nghệ thông tin");
-        s.setCourseYear(1);
-        studentRepo.save(s);
+            Student s = new Student();
+            s.setUserId(u.getId());
+            s.setStudentCode(cleanCode);
+            s.setGender("female".equals(gender) ? "female" : "male");
+            s.setFaculty(faculty != null && !faculty.isBlank() ? faculty.trim() : "Công nghệ thông tin");
+            s.setCourseYear(1);
+            studentRepo.save(s);
 
-        return "redirect:/Account/Login?registered=true";
+            return "redirect:/Account/Login?registered=true";
+        } catch (Exception ex) {
+            model.addAttribute("errorMessage", "Không thể đăng ký tài khoản (dữ liệu bị trùng hoặc lỗi CSDL): " + ex.getMessage());
+            return "account/register";
+        }
     }
 
     @GetMapping("/Profile")

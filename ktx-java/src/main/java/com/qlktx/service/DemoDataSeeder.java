@@ -180,7 +180,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         return userRepo.findByUsername(username).orElseGet(() -> {
             User u = new User();
             u.setUsername(username);
-            u.setEmail(email);
+            u.setEmail(email != null && !userRepo.existsByEmail(email) ? email : null);
             u.setFullName(fullName);
             u.setPhone(phone);
             u.setPasswordHash(passwordEncoder.encode(password));
@@ -195,9 +195,13 @@ public class DemoDataSeeder implements CommandLineRunner {
             userRoleRepo.save(ur);
 
             if ("student".equals(roleCode) && studentRepo.findByUserId(u.getId()).isEmpty()) {
+                String code = "SV" + String.format("%05d", u.getId());
+                if (studentRepo.findByStudentCode(code).isPresent()) {
+                    code = "SV" + u.getId() + "_" + System.currentTimeMillis() % 1000;
+                }
                 Student s = new Student();
                 s.setUserId(u.getId());
-                s.setStudentCode("SV" + String.format("%05d", u.getId()));
+                s.setStudentCode(code);
                 s.setGender(gender != null ? gender : "male");
                 s.setFaculty(faculty != null ? faculty : "Công nghệ thông tin");
                 s.setCourseYear(courseYear != null ? courseYear : 2);

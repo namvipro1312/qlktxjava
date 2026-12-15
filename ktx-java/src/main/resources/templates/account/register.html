@@ -53,42 +53,56 @@
             <form th:action="@{/Account/Register}" method="post" class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Tên đăng nhập <span class="text-danger">*</span></label>
-                    <input type="text" name="username" class="form-control" required minlength="3" maxlength="50" placeholder="VD: sv202601" />
+                    <input type="text" name="username" class="form-control" th:value="${username}" required minlength="3" maxlength="50" placeholder="VD: sv202601" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Mã sinh viên <span class="text-danger">*</span></label>
-                    <input type="text" name="studentCode" class="form-control" required placeholder="VD: 2257480201" />
+                    <input type="text" name="studentCode" class="form-control" th:value="${studentCode}" required placeholder="VD: 2257480201" />
                 </div>
                 <div class="col-md-8">
                     <label class="form-label fw-semibold">Họ và tên <span class="text-danger">*</span></label>
-                    <input type="text" name="fullName" class="form-control" required placeholder="VD: Nguyễn Văn A" />
+                    <input type="text" name="fullName" class="form-control" th:value="${fullName}" required placeholder="VD: Nguyễn Văn A" />
                 </div>
                 <div class="col-md-4">
                     <label class="form-label fw-semibold">Giới tính</label>
                     <select name="gender" class="form-select">
-                        <option value="male">Nam</option>
-                        <option value="female">Nữ</option>
+                        <option value="male" th:selected="${gender != 'female'}">Nam</option>
+                        <option value="female" th:selected="${gender == 'female'}">Nữ</option>
                     </select>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Khoa / Viện</label>
-                    <input type="text" name="faculty" class="form-control" placeholder="VD: Công nghệ thông tin" />
+                    <input type="text" name="faculty" class="form-control" th:value="${faculty}" placeholder="VD: Công nghệ thông tin" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Số điện thoại</label>
-                    <input type="text" name="phone" class="form-control" placeholder="09xxxxxxxx" />
+                    <input type="text" name="phone" class="form-control" th:value="${phone}" placeholder="09xxxxxxxx" />
                 </div>
                 <div class="col-12">
                     <label class="form-label fw-semibold">Email</label>
-                    <input type="email" name="email" class="form-control" placeholder="sinhvien@ktx.edu.vn" />
+                    <input type="email" name="email" class="form-control" th:value="${email}" placeholder="sinhvien@ktx.edu.vn" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Mật khẩu <span class="text-danger">*</span></label>
-                    <input type="password" name="password" class="form-control" required minlength="6" placeholder="Ít nhất 6 ký tự" />
+                    <div class="input-group input-group-flat">
+                        <input id="regPassword" type="password" name="password" class="form-control" required minlength="6" placeholder="Ít nhất 6 ký tự" />
+                        <span class="input-group-text">
+                            <a href="javascript:void(0)" class="link-secondary" title="Hiện/ẩn mật khẩu" onclick="togglePwd('regPassword', this)">
+                                <i class="ti ti-eye fs-3"></i>
+                            </a>
+                        </span>
+                    </div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold">Nhập lại mật khẩu <span class="text-danger">*</span></label>
-                    <input type="password" name="confirmPassword" class="form-control" required minlength="6" placeholder="Xác nhận mật khẩu" />
+                    <div class="input-group input-group-flat">
+                        <input id="regConfirmPassword" type="password" name="confirmPassword" class="form-control" required minlength="6" placeholder="Xác nhận mật khẩu" />
+                        <span class="input-group-text">
+                            <a href="javascript:void(0)" class="link-secondary" title="Hiện/ẩn mật khẩu" onclick="togglePwd('regConfirmPassword', this)">
+                                <i class="ti ti-eye fs-3"></i>
+                            </a>
+                        </span>
+                    </div>
                 </div>
 
                 <div class="col-12 mt-4">
@@ -100,5 +114,18 @@
         </div>
     </div>
 </div>
+<script>
+    function togglePwd(inputId, btn) {
+        const input = document.getElementById(inputId);
+        const icon = btn.querySelector('i');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.replace('ti-eye', 'ti-eye-off');
+        } else {
+            input.type = 'password';
+            icon.classList.replace('ti-eye-off', 'ti-eye');
+        }
+    }
+</script>
 </body>
 </html>
