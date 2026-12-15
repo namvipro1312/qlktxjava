@@ -13,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Component
 @ConditionalOnProperty(name = "qlktx.seed-demo", havingValue = "true")
@@ -40,6 +42,8 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final InvoiceItemRepository invoiceItemRepo;
     private final PaymentRepository paymentRepo;
     private final DepositTransactionRepository depositRepo;
+    private final StudentViolationRepository violationRepo;
+    private final NotificationRepository notificationRepo;
     private final PasswordEncoder passwordEncoder;
 
     public DemoDataSeeder(RoleRepository roleRepo, UserRepository userRepo, UserRoleRepository userRoleRepo,
@@ -50,7 +54,8 @@ public class DemoDataSeeder implements CommandLineRunner {
                           ServiceSubscriptionRepository subscriptionRepo, RepairRequestRepository repairRepo,
                           RuleAcknowledgementRepository ackRepo, InvoiceRepository invoiceRepo,
                           InvoiceItemRepository invoiceItemRepo, PaymentRepository paymentRepo,
-                          DepositTransactionRepository depositRepo, PasswordEncoder passwordEncoder) {
+                          DepositTransactionRepository depositRepo, StudentViolationRepository violationRepo,
+                          NotificationRepository notificationRepo, PasswordEncoder passwordEncoder) {
         this.roleRepo = roleRepo;
         this.userRepo = userRepo;
         this.userRoleRepo = userRoleRepo;
@@ -70,6 +75,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.invoiceItemRepo = invoiceItemRepo;
         this.paymentRepo = paymentRepo;
         this.depositRepo = depositRepo;
+        this.violationRepo = violationRepo;
+        this.notificationRepo = notificationRepo;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -82,15 +89,39 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
     }
 
+    private record StudentSeed(String username, String fullName, String gender, String faculty, int courseYear, String phone) {}
+
     @Transactional
     public void seed() {
         ensureRole("system_admin", "Quản trị hệ thống");
         ensureRole("student", "Sinh viên");
 
-        User admin = ensureUser("admin", "admin@qlktx.local", "Quản trị viên KTX", "Demo@123", "system_admin");
-        User sv1User = ensureUser("sv001", "sv001@qlktx.local", "Nguyễn Minh Anh", "Demo@123", "student");
-        User sv2User = ensureUser("sv002", "sv002@qlktx.local", "Trần Văn Bình", "Demo@123", "student");
-        User sv3User = ensureUser("sv003", "sv003@qlktx.local", "Lê Thị Thu Thảo", "Demo@123", "student");
+        User admin = ensureUser("admin", "admin@qlktx.local", "Quản trị viên KTX", "Demo@123", "system_admin", "male", null, null, "0901000001");
+
+        List<StudentSeed> studentSeeds = List.of(
+                new StudentSeed("sv001", "Nguyễn Minh Anh", "male", "Công nghệ thông tin", 2, "0912345001"),
+                new StudentSeed("sv002", "Trần Văn Bình", "male", "Kỹ thuật phần mềm", 1, "0912345002"),
+                new StudentSeed("sv003", "Lê Thị Thu Thảo", "female", "Kế toán - Kiểm toán", 2, "0912345003"),
+                new StudentSeed("sv004", "Phạm Hoàng Nam", "male", "Công nghệ thông tin", 3, "0912345004"),
+                new StudentSeed("sv005", "Hoàng Đức Mạnh", "male", "Điện tử viễn thông", 2, "0912345005"),
+                new StudentSeed("sv006", "Vũ Thị Ngọc Lan", "female", "Ngôn ngữ Anh", 3, "0912345006"),
+                new StudentSeed("sv007", "Đặng Quốc Khánh", "male", "Kỹ thuật xây dựng", 4, "0912345007"),
+                new StudentSeed("sv008", "Bùi Thị Mai Hương", "female", "Quản trị kinh doanh", 2, "0912345008"),
+                new StudentSeed("sv009", "Đỗ Gia Huy", "male", "Khoa học máy tính", 1, "0912345009"),
+                new StudentSeed("sv010", "Ngô Thị Thanh Trúc", "female", "Sư phạm Toán học", 3, "0912345010"),
+                new StudentSeed("sv011", "Trịnh Công Sơn", "male", "Luật kinh tế", 2, "0912345011"),
+                new StudentSeed("sv012", "Lý Thị Hải Yến", "female", "Tài chính ngân hàng", 1, "0912345012"),
+                new StudentSeed("sv013", "Phan Văn Toàn", "male", "Công nghệ ô tô", 1, "0912345013"),
+                new StudentSeed("sv014", "Mai Thị Phương Linh", "female", "Kỹ thuật phần mềm", 1, "0912345014"),
+                new StudentSeed("sv015", "Hồ Quang Hiếu", "male", "Công nghệ thông tin", 2, "0912345015")
+        );
+
+        Map<String, User> userMap = new LinkedHashMap<>();
+        for (StudentSeed s : studentSeeds) {
+            User u = ensureUser(s.username(), s.username() + "@qlktx.local", s.fullName(), "Demo@123",
+                    "student", s.gender(), s.faculty(), s.courseYear(), s.phone());
+            userMap.put(s.username(), u);
+        }
 
         if (assetTypeRepo.count() == 0) {
             saveAssetType("BED", "Giường và nệm", "Tài sản phục vụ lưu trú");
@@ -132,7 +163,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
 
         seedRoomsAndBeds();
-        seedSprintData(sv1User, sv2User, sv3User);
+        seedSprintData(admin, userMap);
     }
 
     private void ensureRole(String code, String name) {
@@ -144,12 +175,14 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
     }
 
-    private User ensureUser(String username, String email, String fullName, String password, String roleCode) {
+    private User ensureUser(String username, String email, String fullName, String password,
+                            String roleCode, String gender, String faculty, Integer courseYear, String phone) {
         return userRepo.findByUsername(username).orElseGet(() -> {
             User u = new User();
             u.setUsername(username);
             u.setEmail(email);
             u.setFullName(fullName);
+            u.setPhone(phone);
             u.setPasswordHash(passwordEncoder.encode(password));
             u.setActive(true);
             u = userRepo.save(u);
@@ -165,11 +198,11 @@ public class DemoDataSeeder implements CommandLineRunner {
                 Student s = new Student();
                 s.setUserId(u.getId());
                 s.setStudentCode("SV" + String.format("%05d", u.getId()));
-                s.setGender("sv003".equals(username) ? "female" : "male");
-                s.setFaculty("Công nghệ thông tin");
-                s.setCourseYear(2);
+                s.setGender(gender != null ? gender : "male");
+                s.setFaculty(faculty != null ? faculty : "Công nghệ thông tin");
+                s.setCourseYear(courseYear != null ? courseYear : 2);
                 s.setEmergencyContactName("Phụ huynh " + fullName);
-                s.setEmergencyContactPhone("0912345678");
+                s.setEmergencyContactPhone("0988" + String.format("%06d", u.getId()));
                 studentRepo.save(s);
             }
             return u;
@@ -220,7 +253,7 @@ public class DemoDataSeeder implements CommandLineRunner {
             new RoomDef("A", "A-104", 1, "6 người", 6, 520000, "maintenance", 0),
             new RoomDef("A", "A-201", 2, "4 người", 4, 650000, "available", 1),
             new RoomDef("A", "A-202", 2, "4 người", 4, 650000, "available", 0),
-            new RoomDef("A", "A-203", 2, "4 người", 4, 650000, "available", 1),
+            new RoomDef("A", "A-203", 2, "4 người", 4, 650000, "available", 2),
             new RoomDef("A", "A-204", 2, "6 người", 6, 520000, "available", 0),
             new RoomDef("A", "A-301", 3, "4 người", 4, 650000, "available", 0),
             new RoomDef("A", "A-302", 3, "6 người", 6, 520000, "available", 3),
@@ -231,7 +264,7 @@ public class DemoDataSeeder implements CommandLineRunner {
             new RoomDef("A", "A-403", 4, "4 người", 4, 650000, "available", 1),
             new RoomDef("A", "A-404", 4, "6 người", 6, 520000, "full", 6),
             new RoomDef("B", "B-101", 1, "4 người", 4, 700000, "available", 0),
-            new RoomDef("B", "B-102", 1, "4 người", 4, 700000, "available", 1),
+            new RoomDef("B", "B-102", 1, "4 người", 4, 700000, "available", 2),
             new RoomDef("B", "B-103", 1, "4 người", 4, 700000, "full", 4),
             new RoomDef("B", "B-104", 1, "6 người", 6, 550000, "available", 0),
             new RoomDef("B", "B-105", 1, "4 người", 4, 700000, "available", 0),
@@ -277,78 +310,52 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
     }
 
-    private void seedSprintData(User sv1User, User sv2User, User sv3User) {
-        Student student1 = studentRepo.findByUserId(sv1User.getId()).orElse(null);
-        Student student2 = studentRepo.findByUserId(sv2User.getId()).orElse(null);
-        Student student3 = studentRepo.findByUserId(sv3User.getId()).orElse(null);
-        if (student1 == null || student2 == null || student3 == null) return;
-
+    private void seedSprintData(User admin, Map<String, User> userMap) {
         Building bldgA = buildingRepo.findByCode("A").orElse(null);
-        Room roomA203 = roomRepo.findByRoomNumber("A-203").orElse(null);
-        Room roomB102 = roomRepo.findByRoomNumber("B-102").orElse(null);
-        Bed bedA203_1 = roomA203 != null ? bedRepo.findByRoomIdAndBedNumber(roomA203.getId(), "G01").orElse(null) : null;
-        Bed bedB102_1 = roomB102 != null ? bedRepo.findByRoomIdAndBedNumber(roomB102.getId(), "G01").orElse(null) : null;
+        Building bldgB = buildingRepo.findByCode("B").orElse(null);
 
-        if (registrationRepo.findByRegistrationCode("DK-202611-DEMO01").isEmpty()) {
-            RoomRegistration reg = new RoomRegistration();
-            reg.setRegistrationCode("DK-202611-DEMO01");
-            reg.setStudentId(student2.getId());
-            reg.setPreferredBuildingId(bldgA != null ? bldgA.getId() : null);
-            reg.setPreferredRoomType("4 người");
-            reg.setRequestedStartDate(LocalDate.now());
-            reg.setRequestedEndDate(LocalDate.now().plusMonths(10));
-            reg.setSubmittedAt(LocalDateTime.now().minusDays(2));
-            reg.setStatus("pending");
-            reg.setNote("[Ưu tiên: Con thương binh, liệt sĩ] · [Tầng: 2] · [Gửi xe: 29B1-9988] · Nguyện vọng ở cùng bạn cùng lớp.");
-            registrationRepo.save(reg);
+        // 1. Seed 10 active contracts across buildings A & B
+        Contract c1 = ensureContract(userMap.get("sv001"), "HD-2026-A203-01", "A-203", "G01", "active", 2);
+        ensureContract(userMap.get("sv004"), "HD-2026-A203-02", "A-203", "G02", "active", 2);
+        ensureContract(userMap.get("sv005"), "HD-2026-A102-01", "A-102", "G01", "active", 3);
+        ensureContract(userMap.get("sv007"), "HD-2026-A201-01", "A-201", "G01", "active", 1);
+        ensureContract(userMap.get("sv009"), "HD-2026-A302-01", "A-302", "G01", "active", 2);
+        ensureContract(userMap.get("sv011"), "HD-2026-A402-01", "A-402", "G01", "active", 1);
+        ensureContract(userMap.get("sv003"), "HD-2026-B102-01", "B-102", "G01", "active", 1);
+        ensureContract(userMap.get("sv006"), "HD-2026-B102-02", "B-102", "G02", "active", 2);
+        ensureContract(userMap.get("sv008"), "HD-2026-B202-01", "B-202", "G01", "active", 2);
+        ensureContract(userMap.get("sv010"), "HD-2026-B302-01", "B-302", "G01", "active", 3);
+
+        // 1 draft contract waiting for deposit confirmation & activation (sv015)
+        Contract cDraft = ensureContract(userMap.get("sv015"), "HD-2026-A101-01", "A-101", "G01", "draft", 0);
+        if (cDraft != null && depositRepo.findByContractId(cDraft.getId()).isEmpty()) {
+            DepositTransaction pendingDep = new DepositTransaction();
+            pendingDep.setContractId(cDraft.getId());
+            pendingDep.setTransactionCode("DC-2026-A101-01");
+            pendingDep.setTransactionType("collected");
+            pendingDep.setAmount(cDraft.getDepositAmount());
+            pendingDep.setMethod("bank_transfer");
+            pendingDep.setStatus("pending");
+            pendingDep.setReason("Sinh viên đã chuyển khoản tiền cọc; chờ kế toán xác nhận.");
+            depositRepo.save(pendingDep);
         }
 
-        Contract contract1 = contractRepo.findByStudentIdAndStatusOrderByStartDateDesc(student1.getId(), "active")
-                .stream().findFirst().orElse(null);
-        if (contract1 == null && bedA203_1 != null && roomA203 != null) {
-            bedA203_1.setStatus("occupied");
-            bedRepo.save(bedA203_1);
+        // 2. Seed 4 pending room registrations with different priority scores
+        ensureRegistration(userMap.get("sv002"), "DK-202611-DEMO01", bldgA, "4 người",
+                "[Ưu tiên: Con thương binh, liệt sĩ] · [Tầng: 2] · [Gửi xe: 29B1-9988] · Nguyện vọng ở cùng bạn cùng lớp.");
+        ensureRegistration(userMap.get("sv012"), "DK-202612-DEMO02", bldgB, "4 người",
+                "[Ưu tiên: Hộ nghèo] · [Tầng: 1] · Mong muốn ở khu Nữ yên tĩnh.");
+        ensureRegistration(userMap.get("sv013"), "DK-202612-DEMO03", bldgA, "6 người",
+                "[Ưu tiên: Vùng sâu, vùng xa] · [Gửi xe: 37M1-5521] · Xin xếp phòng 6 người tiết kiệm chi phí.");
+        ensureRegistration(userMap.get("sv014"), "DK-202612-DEMO04", bldgB, "4 người",
+                "[Ưu tiên: Tân sinh viên] · [Vị trí: Giường tầng 1] · Tân sinh viên ngoại tỉnh.");
 
-            contract1 = new Contract();
-            contract1.setContractCode("HD-2026-A203-01");
-            contract1.setStudentId(student1.getId());
-            contract1.setBedId(bedA203_1.getId());
-            contract1.setStartDate(LocalDate.now().minusMonths(2));
-            contract1.setEndDate(LocalDate.now().plusMonths(8));
-            contract1.setMonthlyPrice(roomA203.getMonthlyPrice());
-            contract1.setDepositAmount(roomA203.getMonthlyPrice());
-            contract1.setStatus("active");
-            contract1.setSignedAt(LocalDateTime.now().minusMonths(2));
-            contract1.setCreatedAt(LocalDateTime.now().minusMonths(2));
-            contract1.setTerms("Hợp đồng lưu trú tiêu chuẩn phòng A-203");
-            contract1 = contractRepo.save(contract1);
-        }
-
-        if (contractRepo.findByStudentIdOrderByCreatedAtDesc(student3.getId()).isEmpty()
-                && bedB102_1 != null && roomB102 != null) {
-            bedB102_1.setStatus("occupied");
-            bedRepo.save(bedB102_1);
-
-            Contract c3 = new Contract();
-            c3.setContractCode("HD-2026-B102-01");
-            c3.setStudentId(student3.getId());
-            c3.setBedId(bedB102_1.getId());
-            c3.setStartDate(LocalDate.now().minusMonths(1));
-            c3.setEndDate(LocalDate.now().plusMonths(9));
-            c3.setMonthlyPrice(roomB102.getMonthlyPrice());
-            c3.setDepositAmount(roomB102.getMonthlyPrice());
-            c3.setStatus("active");
-            c3.setSignedAt(LocalDateTime.now().minusMonths(1));
-            c3.setCreatedAt(LocalDateTime.now().minusMonths(1));
-            c3.setTerms("Hợp đồng lưu trú tiêu chuẩn phòng B-102");
-            contractRepo.save(c3);
-        }
-
+        // 3. Seed services & subscriptions for sv001
         ServiceEntity wifi = serviceRepo.findByCode("WIFI").orElse(null);
         ServiceEntity park = serviceRepo.findByCode("PARK").orElse(null);
-        if (contract1 != null && wifi != null && subscriptionRepo.findByContractId(contract1.getId()).isEmpty()) {
+        if (c1 != null && wifi != null && subscriptionRepo.findByContractId(c1.getId()).isEmpty()) {
             ServiceSubscription s1 = new ServiceSubscription();
-            s1.setContractId(contract1.getId());
+            s1.setContractId(c1.getId());
             s1.setServiceId(wifi.getId());
             s1.setStartDate(LocalDate.now().minusMonths(2));
             s1.setQuantity(BigDecimal.ONE);
@@ -359,7 +366,7 @@ public class DemoDataSeeder implements CommandLineRunner {
 
             if (park != null) {
                 ServiceSubscription s2 = new ServiceSubscription();
-                s2.setContractId(contract1.getId());
+                s2.setContractId(c1.getId());
                 s2.setServiceId(park.getId());
                 s2.setStartDate(LocalDate.now().minusMonths(2));
                 s2.setQuantity(BigDecimal.ONE);
@@ -370,7 +377,11 @@ public class DemoDataSeeder implements CommandLineRunner {
             }
         }
 
-        if (roomA203 != null && repairRepo.count() == 0) {
+        // 4. Seed repairs
+        User sv1User = userMap.get("sv001");
+        Student student1 = sv1User != null ? studentRepo.findByUserId(sv1User.getId()).orElse(null) : null;
+        Room roomA203 = roomRepo.findByRoomNumber("A-203").orElse(null);
+        if (roomA203 != null && student1 != null && repairRepo.count() == 0) {
             RepairRequest rr1 = new RepairRequest();
             rr1.setRequestCode("SC-202611-001");
             rr1.setRoomId(roomA203.getId());
@@ -397,9 +408,10 @@ public class DemoDataSeeder implements CommandLineRunner {
             repairRepo.save(rr2);
         }
 
+        // 5. Rule acknowledgement
         DormitoryRule firstRule = ruleRepo.findAllByOrderByEffectiveFromDesc().stream()
                 .filter(DormitoryRule::isActive).findFirst().orElse(null);
-        if (firstRule != null && !ackRepo.existsByRuleIdAndStudentId(firstRule.getId(), student1.getId())) {
+        if (firstRule != null && student1 != null && !ackRepo.existsByRuleIdAndStudentId(firstRule.getId(), student1.getId())) {
             RuleAcknowledgement ack = new RuleAcknowledgement();
             ack.setRuleId(firstRule.getId());
             ack.setStudentId(student1.getId());
@@ -407,12 +419,13 @@ public class DemoDataSeeder implements CommandLineRunner {
             ackRepo.save(ack);
         }
 
-        if (contract1 != null && invoiceRepo.findByContractIdOrderByIssuedAtDesc(contract1.getId()).isEmpty()) {
+        // 6. Invoices & Payments for sv001 and sv004
+        if (c1 != null && invoiceRepo.findByContractIdOrderByIssuedAtDesc(c1.getId()).isEmpty()) {
             LocalDate prevStart = LocalDate.now().minusMonths(1);
             LocalDate prevEnd = LocalDate.now().minusDays(1);
             Invoice inv1 = new Invoice();
             inv1.setInvoiceCode("HD-202610-A203");
-            inv1.setContractId(contract1.getId());
+            inv1.setContractId(c1.getId());
             inv1.setPeriodStart(prevStart);
             inv1.setPeriodEnd(prevEnd);
             inv1.setIssuedAt(LocalDateTime.now().minusMonths(1));
@@ -421,11 +434,11 @@ public class DemoDataSeeder implements CommandLineRunner {
             inv1.setNote("Tiền phòng và dịch vụ tháng trước");
             inv1 = invoiceRepo.save(inv1);
 
-            saveInvoiceItem(inv1.getId(), "room_rent", "Tiền phòng A-203 (Tháng trước)", contract1.getMonthlyPrice());
+            saveInvoiceItem(inv1.getId(), "room_rent", "Tiền phòng A-203 (Tháng trước)", c1.getMonthlyPrice());
             saveInvoiceItem(inv1.getId(), "service", "Internet Wifi tốc độ cao", BigDecimal.valueOf(50000));
             saveInvoiceItem(inv1.getId(), "service", "Phí gửi xe máy", BigDecimal.valueOf(80000));
 
-            BigDecimal total1 = contract1.getMonthlyPrice().add(BigDecimal.valueOf(130000));
+            BigDecimal total1 = c1.getMonthlyPrice().add(BigDecimal.valueOf(130000));
             Payment pay1 = new Payment();
             pay1.setInvoiceId(inv1.getId());
             pay1.setPaymentCode("TT-202610-001");
@@ -440,7 +453,7 @@ public class DemoDataSeeder implements CommandLineRunner {
             LocalDate curEnd = LocalDate.now().plusMonths(1).minusDays(1);
             Invoice inv2 = new Invoice();
             inv2.setInvoiceCode("HD-202611-A203");
-            inv2.setContractId(contract1.getId());
+            inv2.setContractId(c1.getId());
             inv2.setPeriodStart(curStart);
             inv2.setPeriodEnd(curEnd);
             inv2.setIssuedAt(LocalDateTime.now());
@@ -449,21 +462,96 @@ public class DemoDataSeeder implements CommandLineRunner {
             inv2.setNote("Tiền phòng và điện nước tháng hiện tại");
             inv2 = invoiceRepo.save(inv2);
 
-            saveInvoiceItem(inv2.getId(), "room_rent", "Tiền phòng A-203 (Tháng hiện tại)", contract1.getMonthlyPrice());
+            saveInvoiceItem(inv2.getId(), "room_rent", "Tiền phòng A-203 (Tháng hiện tại)", c1.getMonthlyPrice());
             saveInvoiceItem(inv2.getId(), "service", "Internet Wifi tốc độ cao", BigDecimal.valueOf(50000));
             saveInvoiceItem(inv2.getId(), "service", "Phí gửi xe máy", BigDecimal.valueOf(80000));
 
             DepositTransaction dep = new DepositTransaction();
-            dep.setContractId(contract1.getId());
+            dep.setContractId(c1.getId());
             dep.setTransactionCode("DC-2026-A203-01");
             dep.setTransactionType("collected");
-            dep.setAmount(contract1.getDepositAmount());
+            dep.setAmount(c1.getDepositAmount());
             dep.setMethod("bank_transfer");
             dep.setStatus("completed");
             dep.setTransactionDate(LocalDateTime.now().minusMonths(2));
             dep.setReason("Tiền đặt cọc phòng khi ký hợp đồng lưu trú (1 tháng tiền phòng)");
             depositRepo.save(dep);
         }
+
+        // 7. Sample violation & notification
+        User sv5User = userMap.get("sv005");
+        Student st5 = sv5User != null ? studentRepo.findByUserId(sv5User.getId()).orElse(null) : null;
+        if (st5 != null && violationRepo.count() == 0) {
+            StudentViolation v = new StudentViolation();
+            v.setStudentId(st5.getId());
+            v.setRecordedByUserId(admin.getId());
+            v.setViolationCode("VP-202612-001");
+            v.setTitle("Về quá giờ giới nghiêm (sau 23:30)");
+            v.setDescription("Bảo vệ trực cổng ghi nhận sinh viên về muộn không có giấy xin phép.");
+            v.setOccurredAt(LocalDateTime.now().minusDays(2));
+            v.setFineAmount(BigDecimal.valueOf(50000));
+            v.setStatus("recorded");
+            violationRepo.save(v);
+        }
+
+        if (sv1User != null && notificationRepo.count() == 0) {
+            Notification n = new Notification();
+            n.setUserId(sv1User.getId());
+            n.setTitle("Thông báo đóng tiền phòng & dịch vụ tháng hiện tại");
+            n.setMessage("Vui lòng kiểm tra hóa đơn tại mục Hóa đơn & Thanh toán và hoàn tất trước ngày 10.");
+            n.setNotificationType("billing");
+            notificationRepo.save(n);
+        }
+    }
+
+    private Contract ensureContract(User studentUser, String code, String roomNum, String bedNum, String status, int monthsAgo) {
+        if (studentUser == null) return null;
+        Student st = studentRepo.findByUserId(studentUser.getId()).orElse(null);
+        if (st == null) return null;
+        return contractRepo.findByContractCode(code).orElseGet(() -> {
+            if (!contractRepo.findByStudentIdOrderByCreatedAtDesc(st.getId()).isEmpty()) {
+                return contractRepo.findByStudentIdOrderByCreatedAtDesc(st.getId()).get(0);
+            }
+            Room r = roomRepo.findByRoomNumber(roomNum).orElse(null);
+            Bed b = r != null ? bedRepo.findByRoomIdAndBedNumber(r.getId(), bedNum).orElse(null) : null;
+            if (r == null || b == null) return null;
+
+            b.setStatus("occupied");
+            bedRepo.save(b);
+
+            Contract c = new Contract();
+            c.setContractCode(code);
+            c.setStudentId(st.getId());
+            c.setBedId(b.getId());
+            c.setStartDate(LocalDate.now().minusMonths(monthsAgo));
+            c.setEndDate(LocalDate.now().plusMonths(10 - monthsAgo));
+            c.setMonthlyPrice(r.getMonthlyPrice());
+            c.setDepositAmount(r.getMonthlyPrice());
+            c.setStatus(status);
+            if ("active".equals(status)) {
+                c.setSignedAt(LocalDateTime.now().minusMonths(monthsAgo));
+            }
+            c.setCreatedAt(LocalDateTime.now().minusMonths(monthsAgo));
+            c.setTerms("Hợp đồng lưu trú tiêu chuẩn phòng " + roomNum);
+            return contractRepo.save(c);
+        });
+    }
+
+    private void ensureRegistration(User studentUser, String code, Building prefBldg, String roomType, String note) {
+        if (studentUser == null || registrationRepo.findByRegistrationCode(code).isPresent()) return;
+        Student st = studentRepo.findByUserId(studentUser.getId()).orElse(null);
+        if (st == null) return;
+        RoomRegistration reg = new RoomRegistration();
+        reg.setRegistrationCode(code);
+        reg.setStudentId(st.getId());
+        reg.setPreferredBuildingId(prefBldg != null ? prefBldg.getId() : null);
+        reg.setPreferredRoomType(roomType);
+        reg.setRequestedStartDate(LocalDate.now());
+        reg.setRequestedEndDate(LocalDate.now().plusMonths(10));
+        reg.setSubmittedAt(LocalDateTime.now().minusDays(1));
+        reg.setStatus("pending");
+        reg.setNote(note);
+        registrationRepo.save(reg);
     }
 
     private void saveInvoiceItem(Long invoiceId, String itemType, String desc, BigDecimal amount) {
