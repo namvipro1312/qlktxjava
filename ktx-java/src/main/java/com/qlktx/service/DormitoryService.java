@@ -1445,6 +1445,9 @@ public class DormitoryService {
             case "approve" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 RoomRegistration reg = registrationRepo.findById(id).orElseThrow();
+                if (!"pending".equals(reg.getStatus())) {
+                    throw new IllegalStateException("Chỉ được duyệt hồ sơ đang ở trạng thái chờ thẩm định (pending).");
+                }
                 Bed freeBed = null;
                 if (form.get("bedId") != null && !form.get("bedId").isBlank()) {
                     long bedId = Long.parseLong(form.get("bedId"));
@@ -1513,6 +1516,9 @@ public class DormitoryService {
             case "reject" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 RoomRegistration reg = registrationRepo.findById(id).orElseThrow();
+                if (!"pending".equals(reg.getStatus())) {
+                    throw new IllegalStateException("Chỉ được từ chối hồ sơ đang chờ thẩm định (pending).");
+                }
                 reg.setStatus("rejected");
                 registrationRepo.save(reg);
                 RegistrationReview rv = new RegistrationReview();
@@ -1525,12 +1531,18 @@ public class DormitoryService {
             case "registration-cancel" -> {
                 RoomRegistration reg = registrationRepo.findById(id).orElseThrow();
                 if (!reg.getStudent().getUserId().equals(user.getUserId())) throw new AccessDeniedException("Không có quyền.");
+                if (!"pending".equals(reg.getStatus())) {
+                    throw new IllegalStateException("Chỉ được hủy hồ sơ đang ở trạng thái chờ thẩm định.");
+                }
                 reg.setStatus("cancelled");
                 registrationRepo.save(reg);
             }
             case "student-sign" -> {
                 Contract c = contractRepo.findById(id).orElseThrow();
                 if (!c.getStudent().getUserId().equals(user.getUserId())) throw new AccessDeniedException("Không có quyền.");
+                if (!"draft".equals(c.getStatus())) {
+                    throw new IllegalStateException("Chỉ được ký điện tử đối với hợp đồng nháp (draft).");
+                }
                 c.setSignedAt(LocalDateTime.now());
                 c.setTerms("Sinh viên đã ký điện tử cam kết thực hiện đầy đủ nội quy KTX.");
                 contractRepo.save(c);
@@ -1539,6 +1551,9 @@ public class DormitoryService {
             case "sign" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 Contract c = contractRepo.findById(id).orElseThrow();
+                if (!"draft".equals(c.getStatus())) {
+                    throw new IllegalStateException("Chỉ được kích hoạt hợp đồng đang ở trạng thái bản nháp (draft).");
+                }
                 BigDecimal depositNet = c.getDepositTransactions().stream()
                         .filter(d -> "completed".equals(d.getStatus()))
                         .map(d -> "collected".equals(d.getTransactionType()) ? d.getAmount() : d.getAmount().negate())
@@ -1553,6 +1568,9 @@ public class DormitoryService {
             case "cancel-contract" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 Contract c = contractRepo.findById(id).orElseThrow();
+                if (!"draft".equals(c.getStatus())) {
+                    throw new IllegalStateException("Chỉ được hủy hợp đồng nháp (draft). Hợp đồng đang hiệu lực cần thực hiện Trả phòng.");
+                }
                 c.setStatus("cancelled");
                 Bed b = c.getBed();
                 b.setStatus("available");
@@ -1561,6 +1579,12 @@ public class DormitoryService {
             }
             case "checkin", "student-checkin" -> {
                 Contract c = contractRepo.findById(id).orElseThrow();
+                if (isStudent && !c.getStudent().getUserId().equals(user.getUserId())) {
+                    throw new AccessDeniedException("Không có quyền.");
+                }
+                if (!"active".equals(c.getStatus())) {
+                    throw new IllegalStateException("Chỉ được nhận phòng khi hợp đồng đã được kích hoạt (active).");
+                }
                 if (occupancyRepo.findByContractId(id).isEmpty()) {
                     OccupancyRecord occ = new OccupancyRecord();
                     occ.setContractId(id);
@@ -1574,6 +1598,9 @@ public class DormitoryService {
             case "checkout" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 Contract c = contractRepo.findById(id).orElseThrow();
+                if (!"active".equals(c.getStatus())) {
+                    throw new IllegalStateException("Chỉ được trả phòng đối với hợp đồng đang hiệu lực (active).");
+                }
                 occupancyRepo.findByContractId(id).ifPresent(occ -> {
                     occ.setCheckedOutAt(LocalDateTime.now());
                     occ.setCheckedOutByUserId(user.getUserId());
@@ -1599,6 +1626,16 @@ public class DormitoryService {
             case "repair-accept", "repair-progress", "repair-complete", "repair-reject" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 RepairRequest rp = repairRepo.findById(id).orElseThrow();
+                String cur = rp.getStatus();
+                if (("repair-accept".equals(operation) || "repair-reject".equals(operation)) && !"submitted".equals(cur)) {
+                    throw new IllegalStateException("Chỉ được tiếp nhận hoặc từ chối phiếu sửa chữa đang ở trạng thái mới gửi (submitted).");
+                }
+                if ("repair-progress".equals(operation) && !"accepted".equals(cur)) {
+                    throw new IllegalStateException("Chỉ được chuyển sang đang sửa sau khi đã tiếp nhận (accepted).");
+                }
+                if ("repair-complete".equals(operation) && !"in_progress".equals(cur)) {
+                    throw new IllegalStateException("Chỉ được hoàn tất phiếu sửa chữa đang xử lý (in_progress).");
+                }
                 String next = switch (operation) {
                     case "repair-accept" -> "accepted";
                     case "repair-progress" -> "in_progress";
@@ -1651,6 +1688,13 @@ public class DormitoryService {
             }
             case "payment-request" -> {
                 Invoice inv = invoiceRepo.findById(id).orElseThrow();
+                if (isStudent && !inv.getContract().getStudent().getUserId().equals(user.getUserId())) {
+                    throw new AccessDeniedException("Không có quyền.");
+                }
+                boolean alreadyPending = paymentRepo.findByInvoiceId(id).stream().anyMatch(x -> "pending".equals(x.getStatus()));
+                if (alreadyPending) {
+                    throw new IllegalStateException("Hóa đơn này đã có giao dịch đang chờ kế toán xác nhận.");
+                }
                 BigDecimal bal = invoiceBalancesMap().getOrDefault(id, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO})[2];
                 if (bal.compareTo(BigDecimal.ZERO) <= 0) throw new IllegalStateException("Hóa đơn đã được thanh toán đủ.");
                 Payment p = new Payment();
@@ -1672,10 +1716,21 @@ public class DormitoryService {
                 p.setPaidAt(LocalDateTime.now());
                 p.setTransactionReference("COUNTER-" + System.currentTimeMillis());
                 paymentRepo.save(p);
+                Invoice inv = invoiceRepo.findById(id).orElseThrow();
+                BigDecimal[] bal = invoiceBalancesMap().getOrDefault(id, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
+                if (bal[2].subtract(p.getAmount()).compareTo(BigDecimal.ZERO) <= 0) {
+                    inv.setStatus("paid");
+                } else {
+                    inv.setStatus("partially_paid");
+                }
+                invoiceRepo.save(inv);
             }
             case "deposit-confirm" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 DepositTransaction d = depositRepo.findById(id).orElseThrow();
+                if (!"pending".equals(d.getStatus())) {
+                    throw new IllegalStateException("Chỉ được xác nhận giao dịch tiền cọc đang chờ xử lý (pending).");
+                }
                 d.setStatus("completed");
                 d.setHandledByUserId(user.getUserId());
                 d.setReason("Đã đối chiếu với giao dịch thực nhận.");
@@ -1707,12 +1762,20 @@ public class DormitoryService {
                 meterRepo.save(m);
             }
             case "violation-review" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 StudentViolation v = violationRepo.findById(id).orElseThrow();
+                if (!"recorded".equals(v.getStatus())) {
+                    throw new IllegalStateException("Chỉ được chuyển thẩm tra biên bản mới lập (recorded).");
+                }
                 v.setStatus("under_review");
                 violationRepo.save(v);
             }
             case "violation-resolve" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 StudentViolation v = violationRepo.findById(id).orElseThrow();
+                if (!Set.of("recorded", "under_review", "appealed").contains(v.getStatus())) {
+                    throw new IllegalStateException("Biên bản này đã được đóng hoặc hủy trước đó.");
+                }
                 v.setStatus("resolved");
                 v.setResolvedAt(LocalDateTime.now());
                 v.setResolutionNote("Đã xử lý bởi ban quản lý.");
@@ -1810,6 +1873,9 @@ public class DormitoryService {
             case "contract-amend" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 Contract c = contractRepo.findById(id).orElseThrow();
+                if (!"active".equals(c.getStatus())) {
+                    throw new IllegalStateException("Chỉ được gia hạn hợp đồng đang hiệu lực (active).");
+                }
                 LocalDate newEnd = LocalDate.parse(form.get("newEndDate"));
                 if (!newEnd.isAfter(c.getEndDate())) {
                     throw new IllegalStateException("Ngày kết thúc mới phải sau ngày kết thúc hiện tại.");
