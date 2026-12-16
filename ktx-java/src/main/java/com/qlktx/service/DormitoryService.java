@@ -460,6 +460,13 @@ public class DormitoryService {
         return contract;
     }
 
+    public List<DepositTransaction> getContractDeposits(Long contractId) {
+        return depositRepo.findByContractId(contractId).stream()
+                .sorted(Comparator.comparing(DepositTransaction::getTransactionDate,
+                        Comparator.nullsLast(Comparator.naturalOrder())).reversed())
+                .toList();
+    }
+
     public record ProtectedFile(Path path, String contentType) {}
     public record ProtectedDocument(Path path, String contentType, String originalName) {}
 

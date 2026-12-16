@@ -3,6 +3,7 @@ package com.qlktx.controller;
 import com.qlktx.dto.ViewModels.*;
 import com.qlktx.entity.AuditLog;
 import com.qlktx.entity.Contract;
+import com.qlktx.entity.DepositTransaction;
 import com.qlktx.repository.AuditLogRepository;
 import com.qlktx.service.CustomUserPrincipal;
 import com.qlktx.service.DormitoryService;
@@ -18,7 +19,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.ZoneId;
 
 @Controller
@@ -50,7 +54,26 @@ public class DormitoryController {
                                @AuthenticationPrincipal CustomUserPrincipal user,
                                Model model) {
         Contract contract = dormitoryService.getContractForView(id, user);
+        List<DepositTransaction> deposits = dormitoryService.getContractDeposits(id);
+        BigDecimal depositNet = deposits.stream()
+                .filter(d -> "completed".equals(d.getStatus()))
+                .map(d -> "collected".equals(d.getTransactionType()) ? d.getAmount() : d.getAmount().negate())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal pendingSettlement = deposits.stream()
+                .filter(d -> "pending".equals(d.getStatus()))
+                .filter(d -> "refunded".equals(d.getTransactionType()) || "deducted".equals(d.getTransactionType()))
+                .map(DepositTransaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        boolean pendingDepositCollection = deposits.stream()
+                .anyMatch(d -> "pending".equals(d.getStatus()) && "collected".equals(d.getTransactionType()));
         model.addAttribute("contract", contract);
+        model.addAttribute("depositTransactions", deposits);
+        model.addAttribute("depositNet", depositNet);
+        model.addAttribute("depositRemaining", contract.getDepositAmount().subtract(depositNet).max(BigDecimal.ZERO));
+        model.addAttribute("pendingDepositCollection", pendingDepositCollection);
+        model.addAttribute("depositAvailableToSettle", depositNet.subtract(pendingSettlement).max(BigDecimal.ZERO));
+        model.addAttribute("canManagePayments", !user.isStudent() && user.hasPermission("payments.manage"));
+        model.addAttribute("today", LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
         model.addAttribute("isStudent", user.isStudent());
         return "dormitory/contract";
     }
