@@ -104,6 +104,13 @@
                                             <input type="hidden" name="operation" value="room-close" />
                                             <button type="submit" class="btn btn-xs btn-outline-secondary">Đóng phòng</button>
                                         </form>
+                                        <form th:if="${!isStudent && rm.availableBeds == rm.capacity}" th:action="@{/Dormitory/Process}" method="post" class="m-0"
+                                              onsubmit="return confirm('Bạn chắc chắn muốn xóa phòng trống này?');">
+                                            <input type="hidden" name="section" value="rooms" />
+                                            <input type="hidden" name="id" th:value="${rm.id}" />
+                                            <input type="hidden" name="operation" value="room-delete" />
+                                            <button type="submit" class="btn btn-xs btn-outline-danger">Xóa</button>
+                                        </form>
                                     </div>
                                 </div>
                             </div>
@@ -379,18 +386,41 @@
             <div th:if="${model.canRequestRoomTransfer}" class="alert alert-info mb-3">
                 Bạn đang ở tại <strong th:text="${model.currentResidentInfo}"></strong>. Gửi đơn bên dưới sẽ được xử lý dưới dạng <strong>Đề nghị đổi phòng</strong>.
             </div>
-            <form th:action="@{/Dormitory/Create}" method="post" enctype="multipart/form-data" class="row g-3">
+            <div th:if="${model.section == 'services' && !isStudent}" class="mb-3 p-3 bg-light rounded border">
+                <label class="form-label fw-bold text-primary mb-1"><i class="ti ti-sparkles me-1"></i>Chọn nhanh dịch vụ có sẵn (tự điền thông tin)</label>
+                <select id="servicePresetSelect" class="form-select form-select-sm" onchange="applyServicePreset(this.value)">
+                    <option value="">-- Tự nhập dịch vụ mới --</option>
+                    <option value="Gửi xe đạp|tháng|30000|false">Gửi xe đạp · 30.000 ₫/tháng</option>
+                    <option value="Gửi xe điện|tháng|60000|false">Gửi xe điện · 60.000 ₫/tháng</option>
+                    <option value="Điều hòa bổ sung|tháng|150000|false">Điều hòa bổ sung · 150.000 ₫/tháng</option>
+                    <option value="Tủ lạnh mini|tháng|120000|false">Tủ lạnh mini · 120.000 ₫/tháng</option>
+                    <option value="Vệ sinh phòng định kỳ|tháng|60000|false">Vệ sinh phòng định kỳ · 60.000 ₫/tháng</option>
+                    <option value="Nước uống bình 20L|bình|25000|false">Nước uống bình 20L · 25.000 ₫/bình</option>
+                    <option value="Điện điều hòa riêng|kWh|3800|true">Điện điều hòa riêng · 3.800 ₫/kWh (theo đồng hồ)</option>
+                </select>
+            </div>
+            <form th:action="@{/Dormitory/Create}" method="post" enctype="multipart/form-data" class="row g-3" id="dynamicCreateForm">
                 <input type="hidden" name="section" th:value="${model.section}" />
                 <input th:if="${model.canRequestRoomTransfer}" type="hidden" name="formType" value="room_transfer" />
 
                 <div class="col-md-6" th:each="f : ${model.fields}">
                     <label class="form-label fw-semibold" th:text="${f.label}">Label</label>
                     <select th:if="${f.type == 'select'}" th:name="${f.name}" class="form-select" th:required="${f.required}">
-                        <option th:each="opt : ${f.options}" th:value="${opt.value}" th:text="${opt.label}"></option>
+                        <option th:each="opt : ${f.options}" th:value="${opt.value}" th:text="${opt.label}"
+                                th:selected="${f.defaultValue != null && f.defaultValue == opt.value}"></option>
                     </select>
-                    <textarea th:if="${f.type == 'textarea'}" th:name="${f.name}" class="form-control" rows="2" th:required="${f.required}"></textarea>
-                    <input th:if="${f.type != 'select' && f.type != 'textarea'}"
-                           th:type="${f.type}" th:name="${f.name}" class="form-control" th:required="${f.required}" />
+                    <th:block th:if="${f.type == 'datalist'}">
+                        <input type="text" th:name="${f.name}" th:value="${f.defaultValue}" th:attr="list='dl-' + ${f.name}"
+                               class="form-control" th:required="${f.required}" placeholder="Chọn mục có sẵn hoặc tự gõ..." />
+                        <datalist th:id="'dl-' + ${f.name}">
+                            <option th:each="opt : ${f.options}" th:value="${opt.value}" th:text="${opt.label}"></option>
+                        </datalist>
+                    </th:block>
+                    <textarea th:if="${f.type == 'textarea'}" th:name="${f.name}" class="form-control" rows="2"
+                              th:required="${f.required}" th:text="${f.defaultValue}"></textarea>
+                    <input th:if="${f.type != 'select' && f.type != 'textarea' && f.type != 'datalist'}"
+                           th:type="${f.type}" th:name="${f.name}" th:value="${f.defaultValue}"
+                           class="form-control" th:required="${f.required}" />
                 </div>
 
                 <div class="col-12">
@@ -399,6 +429,18 @@
                     </button>
                 </div>
             </form>
+            <script th:if="${model.section == 'services' && !isStudent}">
+                function applyServicePreset(val) {
+                    if (!val) return;
+                    const [name, unit, price, metered] = val.split('|');
+                    const form = document.getElementById('dynamicCreateForm');
+                    if (!form) return;
+                    if (form.elements['name']) form.elements['name'].value = name;
+                    if (form.elements['unit']) form.elements['unit'].value = unit;
+                    if (form.elements['price']) form.elements['price'].value = price;
+                    if (form.elements['metered']) form.elements['metered'].value = metered;
+                }
+            </script>
         </div>
     </div>
 
