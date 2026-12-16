@@ -250,13 +250,19 @@ public class ViewModels {
         public String type;
         public boolean required;
         public List<SelectOptionViewModel> options;
+        public String defaultValue;
 
         public FormFieldViewModel(String name, String label, String type, boolean required, List<SelectOptionViewModel> options) {
+            this(name, label, type, required, options, null);
+        }
+
+        public FormFieldViewModel(String name, String label, String type, boolean required, List<SelectOptionViewModel> options, String defaultValue) {
             this.name = name;
             this.label = label;
             this.type = type;
             this.required = required;
             this.options = options != null ? options : new ArrayList<>();
+            this.defaultValue = defaultValue;
         }
     }
 

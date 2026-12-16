@@ -214,7 +214,8 @@ public class DormitoryService {
                     "deposit-confirm", "refund-confirm", "refund-reject", "user-toggle", "user-edit-role", "user-reset-pwd",
                     "role-permissions-save", "repair-accept", "repair-progress", "repair-complete", "repair-reject", "asset-check",
                     "meter-toggle", "meter-edit", "service-toggle", "service-price-up", "service-price-down", "violation-review",
-                    "violation-resolve", "violation-invoice", "auto-allocate-all", "priority-verify").contains(operation)) {
+                    "violation-resolve", "violation-invoice", "auto-allocate-all", "priority-verify", "service-delete",
+                    "asset-delete", "meter-delete").contains(operation)) {
                 throw new AccessDeniedException("Tài khoản sinh viên không có quyền thực hiện thao tác này.");
             }
             if (Set.of("student-sign", "student-checkin", "acknowledge", "subscribe", "unsubscribe", "payment-request", "violation-appeal").contains(operation)) return;
@@ -235,14 +236,14 @@ public class DormitoryService {
             case "checkin", "checkout" -> "checkin.manage";
             case "repair-accept", "repair-progress", "repair-complete", "repair-reject" -> "repairs.manage";
             case "subscribe", "unsubscribe", "service-toggle", "service-price-up", "service-price-down",
-                    "sub-qty-up", "sub-qty-down" -> "services.manage";
+                    "sub-qty-up", "sub-qty-down", "service-delete" -> "services.manage";
             case "acknowledge" -> "rules.manage";
             case "payment-request", "payment-confirm", "deposit-confirm", "refund-confirm", "refund-reject" -> "payments.manage";
             case "room-edit", "room-open", "room-close", "room-maintenance", "room-deactivate", "room-delete" -> "rooms.manage";
             case "bed-add", "bed-edit", "bed-open", "bed-maintenance", "bed-deactivate", "bed-delete", "bed-toggle", "bed-remove" -> "beds.manage";
             case "building-edit", "building-toggle", "building-delete" -> "buildings.manage";
-            case "meter-edit", "meter-toggle" -> "utilities.manage";
-            case "asset-check" -> "assets.manage";
+            case "meter-edit", "meter-toggle", "meter-delete" -> "utilities.manage";
+            case "asset-check", "asset-delete" -> "assets.manage";
             case "violation-review", "violation-resolve", "violation-invoice" -> "violations.manage";
             case "user-toggle", "user-reset-pwd" -> "users.manage";
             case "user-edit-role" -> "roles.manage";
@@ -859,18 +860,23 @@ public class DormitoryService {
 
         List<FormFieldViewModel> fields = canManageRooms ? List.of(
                 new FormFieldViewModel("buildingId", "Tòa nhà", "select", true, bOpts),
-                new FormFieldViewModel("roomNumber", "Số phòng", "text", true, null),
-                new FormFieldViewModel("floor", "Tầng", "number", true, null),
-                new FormFieldViewModel("roomType", "Loại phòng", "text", true, null),
-                new FormFieldViewModel("capacity", "Số giường (1-16)", "number", true, null),
-                new FormFieldViewModel("price", "Giá/tháng (₫)", "number", true, null)
+                new FormFieldViewModel("roomNumber", "Số phòng (tự tăng)", "text", false, null, nextRoomNumber()),
+                new FormFieldViewModel("floor", "Tầng", "number", true, null, "1"),
+                new FormFieldViewModel("roomType", "Loại phòng (chọn hoặc tự nhập)", "datalist", true, List.of(
+                        new SelectOptionViewModel("4 người", "4 người"),
+                        new SelectOptionViewModel("6 người", "6 người"),
+                        new SelectOptionViewModel("2 người VIP", "2 người VIP"),
+                        new SelectOptionViewModel("8 người", "8 người")
+                ), "4 người"),
+                new FormFieldViewModel("capacity", "Số giường (1-16)", "number", true, null, "4"),
+                new FormFieldViewModel("price", "Giá/tháng (₫)", "number", true, null, "650000")
         ) : List.of();
 
         ModuleViewModel vm = build("rooms", "Ma trận Phòng & Giường",
                 "Sơ đồ trực quan từng tòa nhà, tầng, phòng và chi tiết trạng thái giường",
                 List.of(), List.of(),
                 canManageRooms ? "Thêm phòng mới" : null,
-                canManageRooms ? "Hệ thống sẽ tự động sinh giường G01..Gnn tương ứng." : null,
+                canManageRooms ? "Mã phòng được gợi ý tự động (có thể bỏ trống để tự sinh theo tòa/tầng). Hệ thống tự sinh giường G01..Gnn." : null,
                 fields);
         vm.roomGroups = groups;
         vm.countLabel = roomTotalCount + " phòng";
@@ -948,11 +954,11 @@ public class DormitoryService {
                 .toList();
         return build("buildings", "Tòa nhà", "Danh sách tòa nhà KTX",
                 List.of("Mã tòa", "Tên tòa", "Địa chỉ", "Trạng thái"), rows,
-                "Thêm tòa nhà mới", null,
+                "Thêm tòa nhà mới", "Mã tòa được tự động gợi ý tăng/giảm theo danh sách hiện có.",
                 List.of(
-                        new FormFieldViewModel("code", "Mã tòa", "text", true, null),
-                        new FormFieldViewModel("name", "Tên tòa", "text", true, null),
-                        new FormFieldViewModel("address", "Địa chỉ", "text", false, null),
+                        new FormFieldViewModel("code", "Mã tòa (tự tăng)", "text", true, null, nextBuildingCode()),
+                        new FormFieldViewModel("name", "Tên tòa", "text", true, null, "Nhà " + nextBuildingCode()),
+                        new FormFieldViewModel("address", "Địa chỉ", "text", false, null, "Khu nội trú · Cơ sở chính"),
                         new FormFieldViewModel("description", "Mô tả", "textarea", false, null)
                 ));
     }
@@ -1238,16 +1244,31 @@ public class DormitoryService {
                             s.isActive() ? "Đang cung cấp" : "Tạm ngưng", List.of(
                                     new RowActionViewModel(s.isActive() ? "Tạm ngưng" : "Mở lại", "service-toggle", false),
                                     new RowActionViewModel("+10.000 ₫", "service-price-up", false),
-                                    new RowActionViewModel("−10.000 ₫", "service-price-down", false))))
+                                    new RowActionViewModel("−10.000 ₫", "service-price-down", false),
+                                    new RowActionViewModel("Xóa", "service-delete", false))))
                     .toList();
             return build("services", "Danh mục Dịch vụ", "Quản lý bảng giá và loại hình dịch vụ KTX",
                     List.of("Mã DV", "Tên dịch vụ", "Đơn giá", "Hình thức", "Trạng thái"), rows,
-                    "Thêm dịch vụ mới", null,
+                    "Thêm dịch vụ mới", "Chọn nhanh từ mẫu dịch vụ có sẵn ở trên hoặc tự nhập; mã dịch vụ tự động tăng/giảm khi xóa.",
                     List.of(
-                            new FormFieldViewModel("code", "Mã dịch vụ", "text", true, null),
-                            new FormFieldViewModel("name", "Tên dịch vụ", "text", true, null),
-                            new FormFieldViewModel("unit", "Đơn vị tính", "text", true, null),
-                            new FormFieldViewModel("price", "Đơn giá (₫)", "number", true, null),
+                            new FormFieldViewModel("code", "Mã dịch vụ (tự tăng)", "text", true, null, nextServiceCode()),
+                            new FormFieldViewModel("name", "Tên dịch vụ (chọn hoặc tự nhập)", "datalist", true, List.of(
+                                    new SelectOptionViewModel("Gửi xe đạp", "Gửi xe đạp"),
+                                    new SelectOptionViewModel("Gửi xe điện", "Gửi xe điện"),
+                                    new SelectOptionViewModel("Điều hòa bổ sung", "Điều hòa bổ sung"),
+                                    new SelectOptionViewModel("Tủ lạnh mini", "Tủ lạnh mini"),
+                                    new SelectOptionViewModel("Vệ sinh phòng định kỳ", "Vệ sinh phòng định kỳ"),
+                                    new SelectOptionViewModel("Nước uống bình 20L", "Nước uống bình 20L")
+                            )),
+                            new FormFieldViewModel("unit", "Đơn vị tính", "select", true, List.of(
+                                    new SelectOptionViewModel("tháng", "tháng"),
+                                    new SelectOptionViewModel("kWh", "kWh"),
+                                    new SelectOptionViewModel("m³", "m³"),
+                                    new SelectOptionViewModel("lượt", "lượt"),
+                                    new SelectOptionViewModel("bình", "bình"),
+                                    new SelectOptionViewModel("học kỳ", "học kỳ")
+                            )),
+                            new FormFieldViewModel("price", "Đơn giá (₫)", "number", true, null, "50000"),
                             new FormFieldViewModel("metered", "Tính theo đồng hồ", "select", true, List.of(
                                     new SelectOptionViewModel("false", "Không (cố định tháng)"),
                                     new SelectOptionViewModel("true", "Có (theo chỉ số)")
@@ -1507,7 +1528,9 @@ public class DormitoryService {
                     a.getRoom().getRoomNumber(),
                     a.getName(),
                     String.valueOf(a.getQuantity())
-            ), a.getConditionStatus(), List.of(new RowActionViewModel("Kiểm kê", "asset-check", true)));
+            ), KtxUtil.statusText(a.getConditionStatus()), List.of(
+                    new RowActionViewModel("Kiểm kê", "asset-check", true),
+                    new RowActionViewModel("Xóa", "asset-delete", false)));
             r.assetQuantity = a.getQuantity();
             r.assetCondition = a.getConditionStatus();
             r.assetNote = a.getNote();
@@ -1521,13 +1544,23 @@ public class DormitoryService {
 
         return build("assets", "Tài sản phòng", "Kiểm kê trang thiết bị tại các phòng KTX",
                 List.of("Mã TS", "Phòng", "Tên tài sản", "Số lượng", "Tình trạng"), rows,
-                "Thêm tài sản phòng", null,
+                "Thêm tài sản phòng", "Mã kiểm kê tự động tăng/giảm khi thêm hoặc xóa tài sản.",
                 List.of(
                         new FormFieldViewModel("roomId", "Phòng", "select", true, rOpts),
                         new FormFieldViewModel("assetTypeId", "Nhóm tài sản", "select", true, tOpts),
-                        new FormFieldViewModel("assetTag", "Mã kiểm kê", "text", false, null),
-                        new FormFieldViewModel("name", "Tên tài sản", "text", true, null),
-                        new FormFieldViewModel("quantity", "Số lượng", "number", true, null),
+                        new FormFieldViewModel("assetTag", "Mã kiểm kê (tự tăng)", "text", false, null, nextAssetTag()),
+                        new FormFieldViewModel("name", "Tên tài sản (chọn hoặc tự nhập)", "datalist", true, List.of(
+                                new SelectOptionViewModel("Giường tầng sắt", "Giường tầng sắt"),
+                                new SelectOptionViewModel("Nệm bông ép", "Nệm bông ép"),
+                                new SelectOptionViewModel("Bàn học gỗ", "Bàn học gỗ"),
+                                new SelectOptionViewModel("Ghế nhựa", "Ghế nhựa"),
+                                new SelectOptionViewModel("Tủ quần áo cá nhân", "Tủ quần áo cá nhân"),
+                                new SelectOptionViewModel("Quạt trần", "Quạt trần"),
+                                new SelectOptionViewModel("Điều hòa 12000BTU", "Điều hòa 12000BTU"),
+                                new SelectOptionViewModel("Bình nóng lạnh", "Bình nóng lạnh"),
+                                new SelectOptionViewModel("Đèn tuýp LED", "Đèn tuýp LED")
+                        )),
+                        new FormFieldViewModel("quantity", "Số lượng", "number", true, null, "1"),
                         new FormFieldViewModel("condition", "Tình trạng", "select", true, List.of(
                                 new SelectOptionViewModel("new", "Mới 100%"),
                                 new SelectOptionViewModel("good", "Tốt"),
@@ -1549,7 +1582,8 @@ public class DormitoryService {
                         m.getService().getName()
                 ), m.isActive() ? "Đang hoạt động" : "Tạm ngưng",
                 List.of(new RowActionViewModel("Bật/Tắt", "meter-toggle", false),
-                        new RowActionViewModel("Sửa", "meter-edit", false)));
+                        new RowActionViewModel("Sửa", "meter-edit", false),
+                        new RowActionViewModel("Xóa", "meter-delete", false)));
             r.meterRoomId = m.getRoomId();
             r.meterServiceId = m.getServiceId();
             r.meterInstalledAt = m.getInstalledAt() == null ? "" : m.getInstalledAt().toString();
@@ -1565,11 +1599,11 @@ public class DormitoryService {
 
         ModuleViewModel vm = build("meters", "Đồng hồ Điện / Nước", "Quản lý công tơ đo lường theo phòng",
                 List.of("Mã đồng hồ", "Phòng", "Dịch vụ", "Trạng thái"), rows,
-                "Gắn đồng hồ mới", null,
+                "Gắn đồng hồ mới", "Mã đồng hồ tự động tăng/giảm khi thêm hoặc xóa.",
                 List.of(
                         new FormFieldViewModel("roomId", "Phòng", "select", true, rOpts),
                         new FormFieldViewModel("serviceId", "Dịch vụ đo", "select", true, sOpts),
-                        new FormFieldViewModel("meterCode", "Mã đồng hồ", "text", true, null),
+                        new FormFieldViewModel("meterCode", "Mã đồng hồ (tự tăng)", "text", true, null, nextMeterCode()),
                         new FormFieldViewModel("installedAt", "Ngày lắp đặt", "date", false, null),
                         new FormFieldViewModel("note", "Ghi chú", "textarea", false, null)
                 ));
@@ -2216,6 +2250,7 @@ public class DormitoryService {
                 Building building = buildingRepo.findById(buildingId).filter(Building::isActive)
                         .orElseThrow(() -> new IllegalStateException("Tòa nhà đã khóa hoặc không tồn tại; không thể thêm phòng."));
                 String roomNumber = form.getOrDefault("roomNumber", "").trim();
+                if (roomNumber.isBlank()) roomNumber = nextRoomNumberFor(buildingId, floor);
                 String roomType = form.getOrDefault("roomType", "").trim();
                 if (roomNumber.length() < 1 || roomNumber.length() > 30 || floor < 1 || monthlyPrice.signum() < 0
                         || roomType.length() < 1 || roomType.length() > 80)
@@ -3611,6 +3646,56 @@ public class DormitoryService {
                         "billing", "contract", id);
                 return "Đã gia hạn hợp đồng " + c.getContractCode() + " đến " + newEnd;
             }
+            case "building-delete" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                boolean hasRooms = roomRepo.findAll().stream().anyMatch(r -> r.getBuildingId().equals(id));
+                if (hasRooms) {
+                    throw new IllegalStateException("Không thể xóa tòa nhà đang có phòng. Hãy xóa các phòng trống trước.");
+                }
+                buildingRepo.deleteById(id);
+                return "Đã xóa tòa nhà thành công (mã tòa gợi ý sẽ tự động giảm).";
+            }
+            case "room-delete" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                Room r = roomRepo.findById(id).orElseThrow();
+                boolean hasOccupied = r.getBeds().stream().anyMatch(b -> "occupied".equals(b.getStatus()));
+                if (hasOccupied) {
+                    throw new IllegalStateException("Không thể xóa phòng đang có sinh viên lưu trú.");
+                }
+                Set<Long> bedIds = r.getBeds().stream().map(Bed::getId).collect(Collectors.toSet());
+                boolean hasContract = contractRepo.findAll().stream().anyMatch(c -> bedIds.contains(c.getBedId()));
+                if (hasContract) {
+                    throw new IllegalStateException("Không thể xóa phòng đã có lịch sử hợp đồng lưu trú.");
+                }
+                bedRepo.deleteAll(r.getBeds());
+                roomRepo.delete(r);
+                return "Đã xóa phòng " + r.getRoomNumber() + " (mã phòng gợi ý sẽ tự động cập nhật).";
+            }
+            case "service-delete" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                boolean inSub = subscriptionRepo.findAll().stream().anyMatch(s -> s.getServiceId().equals(id));
+                boolean inUsage = usageRepo.findAll().stream().anyMatch(u -> u.getServiceId().equals(id));
+                boolean inMeter = meterRepo.findAll().stream().anyMatch(m -> m.getServiceId().equals(id));
+                if (inSub || inUsage || inMeter) {
+                    throw new IllegalStateException("Không thể xóa dịch vụ đang có sinh viên đăng ký hoặc đang gắn đồng hồ.");
+                }
+                serviceRepo.deleteById(id);
+                return "Đã xóa dịch vụ thành công (mã dịch vụ tự động giảm).";
+            }
+            case "asset-delete" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                assetRepo.deleteById(id);
+                return "Đã xóa tài sản phòng (mã kiểm kê tự động giảm).";
+            }
+            case "meter-delete" -> {
+                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
+                boolean hasReadings = readingRepo.findAll().stream().anyMatch(r -> r.getMeterId().equals(id));
+                if (hasReadings) {
+                    throw new IllegalStateException("Không thể xóa đồng hồ đã có lịch sử ghi chỉ số.");
+                }
+                meterRepo.deleteById(id);
+                return "Đã xóa đồng hồ điện/nước thành công.";
+            }
             case "notification-read" -> {
                 Notification n = notificationRepo.findById(id).orElseThrow();
                 if (n.getUserId().equals(user.getUserId()) && n.getReadAt() == null) {
@@ -3914,6 +3999,57 @@ public class DormitoryService {
             default -> throw new IllegalStateException("Thao tác không hợp lệ: " + operation);
         }
         return "Đã cập nhật trạng thái thành công.";
+    }
+
+    private String nextBuildingCode() {
+        Set<String> existing = buildingRepo.findAll().stream()
+                .map(b -> b.getCode().trim().toUpperCase()).collect(Collectors.toSet());
+        for (char c = 'A'; c <= 'Z'; c++) {
+            String s = String.valueOf(c);
+            if (!existing.contains(s)) return s;
+        }
+        return "T" + (existing.size() + 1);
+    }
+
+    private String nextRoomNumber() {
+        return buildingRepo.findAllByOrderByCodeAsc().stream().findFirst()
+                .map(b -> nextRoomNumberFor(b.getId(), 1))
+                .orElse("A-101");
+    }
+
+    private String nextRoomNumberFor(Long buildingId, int floor) {
+        Building b = buildingRepo.findById(buildingId).orElse(null);
+        String prefix = (b != null ? b.getCode().trim().toUpperCase() : "A") + "-" + floor;
+        Set<String> existing = roomRepo.findAll().stream()
+                .filter(r -> r.getBuildingId().equals(buildingId))
+                .map(r -> r.getRoomNumber().trim().toUpperCase())
+                .collect(Collectors.toSet());
+        for (int i = 1; i <= 99; i++) {
+            String candidate = prefix + String.format("%02d", i);
+            if (!existing.contains(candidate)) return candidate;
+        }
+        return prefix + (existing.size() + 1);
+    }
+
+    private String nextAssetTag() {
+        Set<String> existing = assetRepo.findAll().stream()
+                .filter(a -> a.getAssetTag() != null)
+                .map(a -> a.getAssetTag().trim().toUpperCase()).collect(Collectors.toSet());
+        for (int i = 1; i <= 9999; i++) {
+            String candidate = String.format("TS-%03d", i);
+            if (!existing.contains(candidate)) return candidate;
+        }
+        return "TS-" + (existing.size() + 1);
+    }
+
+    private String nextMeterCode() {
+        Set<String> existing = meterRepo.findAll().stream()
+                .map(m -> m.getMeterCode().trim().toUpperCase()).collect(Collectors.toSet());
+        for (int i = 1; i <= 9999; i++) {
+            String candidate = String.format("DH-%03d", i);
+            if (!existing.contains(candidate)) return candidate;
+        }
+        return "DH-" + (existing.size() + 1);
     }
 
     private void addTag(List<String> list, String key, String val) {
