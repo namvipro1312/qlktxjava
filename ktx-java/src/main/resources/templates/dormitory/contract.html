@@ -59,6 +59,16 @@
             </tbody>
         </table>
 
+        <section th:if="${contract.occupancyRecord != null}" class="mb-4">
+            <h3 class="h4">Biên bản nhận và trả phòng</h3>
+            <p th:if="${contract.occupancyRecord.checkedInAt != null}"><strong>Nhận phòng:</strong> <span th:text="${contract.occupancyRecord.checkedInAt}"></span></p>
+            <p th:if="${contract.occupancyRecord.checkinCondition != null}"><strong>Hiện trạng nhận phòng:</strong> <span th:text="${@ktxUtil.conditionSummary(contract.occupancyRecord.checkinCondition)}"></span></p>
+            <p th:if="${contract.occupancyRecord.checkinNote != null}" class="text-muted" style="white-space:pre-line" th:text="${contract.occupancyRecord.checkinNote}"></p>
+            <p th:if="${contract.occupancyRecord.checkedOutAt != null}"><strong>Trả phòng:</strong> <span th:text="${contract.occupancyRecord.checkedOutAt}"></span></p>
+            <p th:if="${contract.occupancyRecord.checkoutCondition != null}"><strong>Hiện trạng trả phòng:</strong> <span th:text="${@ktxUtil.conditionSummary(contract.occupancyRecord.checkoutCondition)}"></span></p>
+            <p th:if="${contract.occupancyRecord.checkoutNote != null}" class="text-muted" style="white-space:pre-line" th:text="${contract.occupancyRecord.checkoutNote}"></p>
+        </section>
+
         <div class="row text-center mt-4">
             <div class="col-6">
                 <p class="fw-bold mb-5">ĐẠI DIỆN BÊN A</p>

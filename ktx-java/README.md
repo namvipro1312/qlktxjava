@@ -5,7 +5,8 @@ Phiên bản chuyển đổi từ đồ án ASP.NET Core MVC sang **Java 21 + Sp
 ## 1. Chuẩn bị Database trên MySQL Workbench
 
 1. Mở **MySQL Workbench** và kết nối tới MySQL Server (`localhost:3306`).
-2. Mở file `database/schema_mysql.sql` và chạy toàn bộ script để tạo CSDL `qlktx` (40 bảng + 8 view báo cáo).
+2. Mở file `database/schema_mysql.sql` và chạy toàn bộ script để tạo CSDL `qlktx` (39 bảng + 8 view báo cáo).
+   Nếu nâng cấp CSDL Java cũ, chạy `database/migrations/mysql/20261216_align_utility_readings.sql` một lần trước khi khởi động; script chuyển liên kết công tơ cũ sang quan hệ phân bổ mới và giữ dữ liệu hiện có.
 3. Kiểm tra tài khoản MySQL trong `src/main/resources/application.properties`:
    - `spring.datasource.username` (mặc định `root`)
    - `spring.datasource.password` (mặc định `123456` — đổi lại cho khớp với mật khẩu MySQL trên máy bạn, hoặc đặt biến môi trường `DB_PASSWORD`).

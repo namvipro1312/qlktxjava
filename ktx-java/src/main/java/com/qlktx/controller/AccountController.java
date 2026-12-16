@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Controller
 @RequestMapping("/Account")
@@ -72,6 +73,7 @@ public class AccountController {
                            @RequestParam String studentCode,
                            @RequestParam(defaultValue = "male") String gender,
                            @RequestParam(required = false) String faculty,
+                           @RequestParam(required = false) Integer courseYear,
                            @RequestParam(required = false) String email,
                            @RequestParam(required = false) String phone,
                            @RequestParam String password,
@@ -80,78 +82,63 @@ public class AccountController {
         String cleanUser = username == null ? "" : username.trim();
         String cleanName = fullName == null ? "" : fullName.trim();
         String cleanCode = studentCode == null ? "" : studentCode.trim().toUpperCase();
-        String cleanEmail = (email != null && !email.isBlank()) ? email.trim() : null;
-        String cleanPhone = (phone != null && !phone.isBlank()) ? phone.trim() : null;
+        String cleanEmail = email == null || email.isBlank() ? null : email.trim();
+        String cleanPhone = phone == null || phone.isBlank() ? null : phone.trim();
+        String cleanFaculty = faculty == null || faculty.isBlank() ? null : faculty.trim();
 
-        model.addAttribute("username", cleanUser);
-        model.addAttribute("fullName", cleanName);
-        model.addAttribute("studentCode", cleanCode);
-        model.addAttribute("gender", gender);
-        model.addAttribute("faculty", faculty);
-        model.addAttribute("email", email);
-        model.addAttribute("phone", phone);
+        String error = null;
+        if (cleanUser.length() < 3 || cleanUser.length() > 100) error = "Tên đăng nhập phải từ 3 đến 100 ký tự.";
+        else if (cleanName.isBlank() || cleanName.length() > 200) error = "Họ và tên không hợp lệ.";
+        else if (cleanCode.isBlank() || cleanCode.length() > 50) error = "Mã sinh viên không hợp lệ.";
+        else if (password == null || password.length() < 6) error = "Mật khẩu cần ít nhất 6 ký tự.";
+        else if (!password.equals(confirmPassword)) error = "Mật khẩu xác nhận không khớp.";
+        else if (userRepo.existsByUsername(cleanUser)) error = "Tên đăng nhập này đã tồn tại.";
+        else if (studentRepo.findByStudentCode(cleanCode).isPresent()) error = "Mã sinh viên này đã được đăng ký.";
+        else if (cleanEmail != null && userRepo.existsByEmail(cleanEmail)) error = "Email này đã được sử dụng.";
 
-        if (cleanUser.length() < 3 || cleanUser.length() > 50 || cleanUser.contains(" ")) {
-            model.addAttribute("errorMessage", "Tên đăng nhập phải từ 3 đến 50 ký tự và không chứa khoảng trắng.");
-            return "account/register";
-        }
-        if (userRepo.existsByUsername(cleanUser)) {
-            model.addAttribute("errorMessage", "Tên đăng nhập '" + cleanUser + "' đã tồn tại.");
-            return "account/register";
-        }
-        if (cleanEmail != null && userRepo.existsByEmail(cleanEmail)) {
-            model.addAttribute("errorMessage", "Email '" + cleanEmail + "' đã được sử dụng cho tài khoản khác.");
-            return "account/register";
-        }
-        if (cleanCode.isEmpty() || studentRepo.findByStudentCode(cleanCode).isPresent()) {
-            model.addAttribute("errorMessage", "Mã sinh viên '" + cleanCode + "' không hợp lệ hoặc đã được đăng ký.");
-            return "account/register";
-        }
-        if (password == null || password.length() < 6) {
-            model.addAttribute("errorMessage", "Mật khẩu phải có ít nhất 6 ký tự.");
-            return "account/register";
-        }
-        if (!password.equals(confirmPassword)) {
-            model.addAttribute("errorMessage", "Mật khẩu xác nhận không khớp.");
+        if (error != null) {
+            model.addAttribute("errorMessage", error);
+            model.addAttribute("username", cleanUser);
+            model.addAttribute("fullName", cleanName);
+            model.addAttribute("studentCode", cleanCode);
+            model.addAttribute("email", cleanEmail);
+            model.addAttribute("phone", cleanPhone);
+            model.addAttribute("gender", gender);
+            model.addAttribute("faculty", cleanFaculty);
+            model.addAttribute("courseYear", courseYear == null ? 1 : courseYear);
             return "account/register";
         }
 
-        try {
-            User u = new User();
-            u.setUsername(cleanUser);
-            u.setFullName(cleanName);
-            u.setEmail(cleanEmail);
-            u.setPhone(cleanPhone);
-            u.setPasswordHash(passwordEncoder.encode(password));
-            u.setActive(true);
-            u = userRepo.save(u);
-
-            Role studentRole = roleRepo.findByCode("student").orElseGet(() -> {
-                Role r = new Role();
-                r.setCode("student");
-                r.setName("Sinh viên");
-                return roleRepo.save(r);
-            });
-
-            UserRole ur = new UserRole();
-            ur.setUserId(u.getId());
-            ur.setRoleId(studentRole.getId());
-            ur.setAssignedAt(LocalDateTime.now());
-            userRoleRepo.save(ur);
-
-            Student s = new Student();
-            s.setUserId(u.getId());
-            s.setStudentCode(cleanCode);
-            s.setGender("female".equals(gender) ? "female" : "male");
-            s.setFaculty(faculty != null && !faculty.isBlank() ? faculty.trim() : "Công nghệ thông tin");
-            s.setCourseYear(1);
-            studentRepo.save(s);
-
-            return "redirect:/Account/Login?registered=true";
-        } catch (Exception ex) {
-            model.addAttribute("errorMessage", "Không thể đăng ký tài khoản (dữ liệu bị trùng hoặc lỗi CSDL): " + ex.getMessage());
+        Role studentRole = roleRepo.findByCode("student").orElse(null);
+        if (studentRole == null) {
+            model.addAttribute("errorMessage", "Hệ thống chưa cấu hình vai trò sinh viên.");
             return "account/register";
         }
+
+        User u = new User();
+        u.setUsername(cleanUser);
+        u.setFullName(cleanName);
+        u.setEmail(cleanEmail);
+        u.setPhone(cleanPhone);
+        u.setPasswordHash(passwordEncoder.encode(password));
+        u.setActive(true);
+        u = userRepo.save(u);
+
+        UserRole ur = new UserRole();
+        ur.setUserId(u.getId());
+        ur.setRoleId(studentRole.getId());
+        ur.setAssignedAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        userRoleRepo.save(ur);
+
+        Student s = new Student();
+        s.setUserId(u.getId());
+        s.setStudentCode(cleanCode);
+        s.setGender("male".equals(gender) || "female".equals(gender) ? gender : "unspecified");
+        s.setFaculty(cleanFaculty);
+        s.setCourseYear(courseYear != null && courseYear >= 1 && courseYear <= 8 ? courseYear : 1);
+        studentRepo.save(s);
+
+        return "redirect:/Account/Login?registered=true";
     }
 
     @GetMapping("/Profile")

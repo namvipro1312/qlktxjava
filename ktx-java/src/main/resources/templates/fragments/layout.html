@@ -83,6 +83,7 @@
             <li class="usmart-nav-group">Tài chính &amp; Thông tin</li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'payments'} ? 'active'" th:href="@{/Dormitory/Workspace(section='payments')}"><i class="ti ti-receipt-2"></i><span>Hóa đơn &amp; Thanh toán</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'deposits'} ? 'active'" th:href="@{/Dormitory/Workspace(section='deposits')}"><i class="ti ti-wallet"></i><span>Tra cứu Tiền cọc</span></a></li>
+            <li><a class="usmart-nav-link" th:classappend="${activeSection == 'refunds'} ? 'active'" th:href="@{/Dormitory/Workspace(section='refunds')}"><i class="ti ti-cash-banknote"></i><span>Yêu cầu hoàn tiền</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'notifications'} ? 'active'" th:href="@{/Dormitory/Workspace(section='notifications')}"><i class="ti ti-bell"></i><span>Thông báo KTX</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'violations'} ? 'active'" th:href="@{/Dormitory/Workspace(section='violations')}"><i class="ti ti-alert-triangle"></i><span>Lịch sử Kỷ luật</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'profile'} ? 'active'" th:href="@{/Account/Profile}"><i class="ti ti-user-circle"></i><span>Hồ sơ &amp; Đổi mật khẩu</span></a></li>
@@ -110,6 +111,7 @@
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'utilities'} ? 'active'" th:href="@{/Dormitory/Workspace(section='utilities')}"><i class="ti ti-bolt"></i><span>Chỉ số Điện nước</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'payments'} ? 'active'" th:href="@{/Dormitory/Workspace(section='payments')}"><i class="ti ti-receipt-2"></i><span>Hóa đơn &amp; Thu phí</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'deposits'} ? 'active'" th:href="@{/Dormitory/Workspace(section='deposits')}"><i class="ti ti-wallet"></i><span>Quản lý Tiền cọc</span></a></li>
+            <li><a class="usmart-nav-link" th:classappend="${activeSection == 'refunds'} ? 'active'" th:href="@{/Dormitory/Workspace(section='refunds')}"><i class="ti ti-cash-banknote"></i><span>Quản lý Hoàn tiền</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'reports'} ? 'active'" th:href="@{/Dormitory/Workspace(section='reports')}"><i class="ti ti-chart-bar"></i><span>Báo cáo KPI</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'violations'} ? 'active'" th:href="@{/Dormitory/Workspace(section='violations')}"><i class="ti ti-alert-triangle"></i><span>Vi phạm Kỷ luật</span></a></li>
             <li><a class="usmart-nav-link" th:classappend="${activeSection == 'notifications'} ? 'active'" th:href="@{/Dormitory/Workspace(section='notifications')}"><i class="ti ti-bell"></i><span>Thông báo</span></a></li>

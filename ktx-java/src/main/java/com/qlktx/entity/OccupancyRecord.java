@@ -24,6 +24,9 @@ public class OccupancyRecord {
     @Column(name = "checked_in_by_user_id")
     private Long checkedInByUserId;
 
+    @Column(name = "checkin_condition", columnDefinition = "json")
+    private String checkinCondition;
+
     @Column(name = "checkin_note", columnDefinition = "TEXT")
     private String checkinNote;
 
@@ -35,6 +38,9 @@ public class OccupancyRecord {
 
     @Column(name = "checked_out_by_user_id")
     private Long checkedOutByUserId;
+
+    @Column(name = "checkout_condition", columnDefinition = "json")
+    private String checkoutCondition;
 
     @Column(name = "checkout_note", columnDefinition = "TEXT")
     private String checkoutNote;
@@ -52,6 +58,8 @@ public class OccupancyRecord {
     public void setCheckedInAt(LocalDateTime checkedInAt) { this.checkedInAt = checkedInAt; }
     public Long getCheckedInByUserId() { return checkedInByUserId; }
     public void setCheckedInByUserId(Long checkedInByUserId) { this.checkedInByUserId = checkedInByUserId; }
+    public String getCheckinCondition() { return checkinCondition; }
+    public void setCheckinCondition(String checkinCondition) { this.checkinCondition = checkinCondition; }
     public String getCheckinNote() { return checkinNote; }
     public void setCheckinNote(String checkinNote) { this.checkinNote = checkinNote; }
     public LocalDate getExpectedCheckoutDate() { return expectedCheckoutDate; }
@@ -60,6 +68,8 @@ public class OccupancyRecord {
     public void setCheckedOutAt(LocalDateTime checkedOutAt) { this.checkedOutAt = checkedOutAt; }
     public Long getCheckedOutByUserId() { return checkedOutByUserId; }
     public void setCheckedOutByUserId(Long checkedOutByUserId) { this.checkedOutByUserId = checkedOutByUserId; }
+    public String getCheckoutCondition() { return checkoutCondition; }
+    public void setCheckoutCondition(String checkoutCondition) { this.checkoutCondition = checkoutCondition; }
     public String getCheckoutNote() { return checkoutNote; }
     public void setCheckoutNote(String checkoutNote) { this.checkoutNote = checkoutNote; }
     public LocalDateTime getCreatedAt() { return createdAt; }

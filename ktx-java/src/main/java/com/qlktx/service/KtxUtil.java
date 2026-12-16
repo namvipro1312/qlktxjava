@@ -1,5 +1,7 @@
 package com.qlktx.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -7,6 +9,7 @@ import java.util.Locale;
 
 @Component("ktxUtil")
 public class KtxUtil {
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private static final Locale VI_VN = Locale.forLanguageTag("vi-VN");
 
@@ -86,6 +89,10 @@ public class KtxUtil {
         return 50;
     }
 
+    public static int calculatePriorityScore(String note, boolean verified) {
+        return verified ? calculatePriorityScore(note) : 50;
+    }
+
     public static String calculatePriorityTag(String note) {
         if (note == null || note.isBlank()) return "Tiêu chuẩn";
         String lower = note.toLowerCase();
@@ -108,5 +115,17 @@ public class KtxUtil {
         if (endIdx < 0) endIdx = note.length();
         String val = note.substring(startIdx, endIdx).trim();
         return val.isBlank() ? null : val;
+    }
+
+    public static String conditionSummary(String value) {
+        if (value == null || value.isBlank()) return value;
+        try {
+            JsonNode root = JSON.readTree(value);
+            if (root.isTextual()) return root.asText();
+            JsonNode summary = root.path("summary");
+            return summary.isTextual() ? summary.asText() : value;
+        } catch (Exception ignored) {
+            return value;
+        }
     }
 }

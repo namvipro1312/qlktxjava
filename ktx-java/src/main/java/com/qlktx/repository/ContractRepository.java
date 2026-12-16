@@ -15,4 +15,5 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
     long countByStatus(String status);
     long countByStudentIdAndStatus(Long studentId, String status);
     boolean existsByStudentIdAndStatus(Long studentId, String status);
+    boolean existsByBedId(Long bedId);
 }

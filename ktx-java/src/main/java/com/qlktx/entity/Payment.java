@@ -36,8 +36,8 @@ public class Payment {
     @Column(name = "received_by_user_id")
     private Long receivedByUserId;
 
-    @Column(name = "paid_at", nullable = false)
-    private LocalDateTime paidAt = LocalDateTime.now();
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
 
     @Column(length = 500)
     private String note;

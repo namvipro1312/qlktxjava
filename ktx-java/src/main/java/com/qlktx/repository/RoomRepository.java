@@ -7,6 +7,7 @@ import java.util.Optional;
 
 public interface RoomRepository extends JpaRepository<Room, Long> {
     Optional<Room> findByBuildingIdAndRoomNumber(Long buildingId, String roomNumber);
+    boolean existsByBuildingIdAndRoomNumberAndIdNot(Long buildingId, String roomNumber, Long id);
     Optional<Room> findByRoomNumber(String roomNumber);
     List<Room> findAllByOrderByBuildingIdAscFloorNumberAscRoomNumberAsc();
 }

@@ -6,4 +6,5 @@ import java.util.Optional;
 
 public interface OccupancyRecordRepository extends JpaRepository<OccupancyRecord, Long> {
     Optional<OccupancyRecord> findByContractId(Long contractId);
+    long countByContract_StatusAndCheckedInAtIsNotNullAndCheckedOutAtIsNull(String contractStatus);
 }

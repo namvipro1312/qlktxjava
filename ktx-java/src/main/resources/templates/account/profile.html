@@ -74,30 +74,15 @@
                     <form th:action="@{/Account/ChangePassword}" method="post" class="row g-3">
                         <div class="col-12">
                             <label class="form-label fw-semibold">Mật khẩu hiện tại</label>
-                            <div class="input-group input-group-flat">
-                                <input id="curPwd" type="password" name="currentPassword" class="form-control" required />
-                                <span class="input-group-text">
-                                    <a href="javascript:void(0)" class="link-secondary" onclick="toggleProfilePwd('curPwd', this)"><i class="ti ti-eye fs-3"></i></a>
-                                </span>
-                            </div>
+                            <input type="password" name="currentPassword" class="form-control" required />
                         </div>
                         <div class="col-12">
                             <label class="form-label fw-semibold">Mật khẩu mới (ít nhất 6 ký tự)</label>
-                            <div class="input-group input-group-flat">
-                                <input id="newPwd" type="password" name="newPassword" class="form-control" minlength="6" required />
-                                <span class="input-group-text">
-                                    <a href="javascript:void(0)" class="link-secondary" onclick="toggleProfilePwd('newPwd', this)"><i class="ti ti-eye fs-3"></i></a>
-                                </span>
-                            </div>
+                            <input type="password" name="newPassword" class="form-control" minlength="6" required />
                         </div>
                         <div class="col-12">
                             <label class="form-label fw-semibold">Nhập lại mật khẩu mới</label>
-                            <div class="input-group input-group-flat">
-                                <input id="confPwd" type="password" name="confirmPassword" class="form-control" minlength="6" required />
-                                <span class="input-group-text">
-                                    <a href="javascript:void(0)" class="link-secondary" onclick="toggleProfilePwd('confPwd', this)"><i class="ti ti-eye fs-3"></i></a>
-                                </span>
-                            </div>
+                            <input type="password" name="confirmPassword" class="form-control" minlength="6" required />
                         </div>
                         <div class="col-12">
                             <button type="submit" class="btn btn-warning w-100">
@@ -105,19 +90,6 @@
                             </button>
                         </div>
                     </form>
-                    <script>
-                        function toggleProfilePwd(id, btn) {
-                            const inp = document.getElementById(id);
-                            const icon = btn.querySelector('i');
-                            if (inp.type === 'password') {
-                                inp.type = 'text';
-                                icon.classList.replace('ti-eye', 'ti-eye-off');
-                            } else {
-                                inp.type = 'password';
-                                icon.classList.replace('ti-eye-off', 'ti-eye');
-                            }
-                        }
-                    </script>
                 </div>
             </div>
         </div>

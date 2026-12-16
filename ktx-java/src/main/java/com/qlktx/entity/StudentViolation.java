@@ -48,6 +48,9 @@ public class StudentViolation {
     @Column(name = "resolution_note", columnDefinition = "TEXT")
     private String resolutionNote;
 
+    @Column(name = "appeal_note", columnDefinition = "TEXT")
+    private String appealNote;
+
     @Column(name = "resolved_at")
     private LocalDateTime resolvedAt;
 
@@ -80,6 +83,8 @@ public class StudentViolation {
     public void setStatus(String status) { this.status = status; }
     public String getResolutionNote() { return resolutionNote; }
     public void setResolutionNote(String resolutionNote) { this.resolutionNote = resolutionNote; }
+    public String getAppealNote() { return appealNote; }
+    public void setAppealNote(String appealNote) { this.appealNote = appealNote; }
     public LocalDateTime getResolvedAt() { return resolvedAt; }
     public void setResolvedAt(LocalDateTime resolvedAt) { this.resolvedAt = resolvedAt; }
     public LocalDateTime getCreatedAt() { return createdAt; }

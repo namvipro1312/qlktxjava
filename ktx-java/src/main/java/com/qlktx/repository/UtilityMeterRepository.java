@@ -6,4 +6,6 @@ import java.util.List;
 
 public interface UtilityMeterRepository extends JpaRepository<UtilityMeter, Long> {
     List<UtilityMeter> findAllByOrderByMeterCodeAsc();
+    boolean existsByMeterCodeAndIdNot(String meterCode, Long id);
+    boolean existsByServiceIdAndIsActiveTrue(Long serviceId);
 }

@@ -228,10 +228,12 @@ CREATE TABLE IF NOT EXISTS room_registrations (
   student_id BIGINT UNSIGNED NOT NULL,
   preferred_building_id BIGINT UNSIGNED NULL,
   preferred_room_type VARCHAR(80) NULL,
+  registration_type ENUM('new_registration', 'room_transfer') NOT NULL DEFAULT 'new_registration',
+  priority_verified BOOLEAN NOT NULL DEFAULT FALSE,
   requested_start_date DATE NOT NULL,
   requested_end_date DATE NOT NULL,
   submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  status ENUM('pending', 'approved', 'rejected', 'cancelled', 'contracted') NOT NULL DEFAULT 'pending',
+  status ENUM('pending', 'needs_info', 'waiting_list', 'approved', 'rejected', 'cancelled', 'contracted') NOT NULL DEFAULT 'pending',
   note TEXT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_registrations_code (registration_code),
@@ -246,7 +248,7 @@ CREATE TABLE IF NOT EXISTS registration_reviews (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   registration_id BIGINT UNSIGNED NOT NULL,
   reviewer_user_id BIGINT UNSIGNED NOT NULL,
-  decision ENUM('approved', 'rejected', 'requested_changes') NOT NULL,
+  decision ENUM('approved', 'rejected', 'requested_changes', 'waitlist') NOT NULL,
   comment TEXT NULL,
   reviewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -384,6 +386,7 @@ CREATE TABLE IF NOT EXISTS service_usages (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   service_id BIGINT UNSIGNED NOT NULL,
   contract_id BIGINT UNSIGNED NOT NULL,
+  utility_reading_id BIGINT UNSIGNED NULL,
   period_start DATE NOT NULL,
   period_end DATE NOT NULL,
   quantity DECIMAL(12,3) NOT NULL DEFAULT 1,
@@ -394,6 +397,7 @@ CREATE TABLE IF NOT EXISTS service_usages (
   PRIMARY KEY (id),
   UNIQUE KEY uq_service_usage_period (service_id, contract_id, period_start, period_end),
   KEY idx_service_usage_contract_period (contract_id, period_start),
+  KEY idx_service_usage_utility_reading (utility_reading_id),
   CONSTRAINT fk_service_usages_service FOREIGN KEY (service_id) REFERENCES services(id) ON DELETE RESTRICT,
   CONSTRAINT fk_service_usages_contract FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE RESTRICT,
   CONSTRAINT fk_service_usages_recorder FOREIGN KEY (recorded_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
@@ -426,18 +430,24 @@ CREATE TABLE IF NOT EXISTS utility_readings (
   unit_price DECIMAL(12,2) NOT NULL,
   total_amount DECIMAL(14,2) NOT NULL,
   recorded_by_user_id BIGINT UNSIGNED NULL,
-  service_usage_id BIGINT UNSIGNED NULL,
   note VARCHAR(500) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_utility_meter_date (meter_id, reading_date),
-  UNIQUE KEY uq_utility_usage (service_usage_id),
   KEY idx_utility_reading_date (reading_date),
   CONSTRAINT fk_utility_reading_meter FOREIGN KEY (meter_id) REFERENCES utility_meters(id) ON DELETE RESTRICT,
   CONSTRAINT fk_utility_reading_recorder FOREIGN KEY (recorded_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
-  CONSTRAINT fk_utility_reading_usage FOREIGN KEY (service_usage_id) REFERENCES service_usages(id) ON DELETE SET NULL,
   CONSTRAINT chk_utility_reading_values CHECK (previous_value >= 0 AND current_value >= previous_value AND consumption >= 0 AND unit_price >= 0 AND total_amount >= 0)
 ) ENGINE=InnoDB;
+
+SET @add_reading_fk = IF(
+  (SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
+   WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'service_usages' AND CONSTRAINT_NAME = 'fk_service_usage_reading') = 0,
+  'ALTER TABLE service_usages ADD CONSTRAINT fk_service_usage_reading FOREIGN KEY (utility_reading_id) REFERENCES utility_readings(id) ON DELETE SET NULL',
+  'SELECT 1');
+PREPARE reading_fk_stmt FROM @add_reading_fk;
+EXECUTE reading_fk_stmt;
+DEALLOCATE PREPARE reading_fk_stmt;
 
 CREATE TABLE IF NOT EXISTS service_subscriptions (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -550,28 +560,6 @@ CREATE TABLE IF NOT EXISTS rule_acknowledgements (
   CONSTRAINT fk_rule_ack_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS guest_visits (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  student_id BIGINT UNSIGNED NOT NULL,
-  guest_name VARCHAR(200) NOT NULL,
-  guest_identity_no VARCHAR(80) NULL,
-  guest_phone VARCHAR(30) NULL,
-  visit_purpose VARCHAR(500) NULL,
-  expected_arrival DATETIME NOT NULL,
-  expected_departure DATETIME NULL,
-  actual_arrival DATETIME NULL,
-  actual_departure DATETIME NULL,
-  approved_by_user_id BIGINT UNSIGNED NULL,
-  status ENUM('pending', 'approved', 'rejected', 'checked_in', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
-  note VARCHAR(500) NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_guest_visits_student_date (student_id, expected_arrival),
-  KEY idx_guest_visits_status (status, expected_arrival),
-  CONSTRAINT fk_guest_visits_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT,
-  CONSTRAINT fk_guest_visits_approver FOREIGN KEY (approved_by_user_id) REFERENCES users(id) ON DELETE SET NULL
-) ENGINE=InnoDB;
-
 -- SP5: Invoices, invoice lines, payments and reporting views
 CREATE TABLE IF NOT EXISTS invoices (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -616,7 +604,7 @@ CREATE TABLE IF NOT EXISTS payments (
   status ENUM('pending', 'completed', 'failed', 'refunded') NOT NULL DEFAULT 'completed',
   transaction_reference VARCHAR(120) NULL,
   received_by_user_id BIGINT UNSIGNED NULL,
-  paid_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  paid_at DATETIME NULL DEFAULT NULL,
   note VARCHAR(500) NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_payments_code (payment_code),
@@ -659,6 +647,7 @@ CREATE TABLE IF NOT EXISTS student_violations (
   occurred_at DATETIME NOT NULL,
   fine_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
   status ENUM('recorded', 'under_review', 'resolved', 'appealed', 'cancelled') NOT NULL DEFAULT 'recorded',
+  appeal_note TEXT NULL,
   resolution_note TEXT NULL,
   resolved_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -685,7 +674,7 @@ CREATE TABLE IF NOT EXISTS violation_invoice_items (
 
 CREATE TABLE IF NOT EXISTS documents (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  entity_type ENUM('student', 'registration', 'contract', 'repair', 'invoice', 'violation', 'other') NOT NULL,
+  entity_type ENUM('student', 'registration', 'contract', 'repair', 'invoice', 'violation', 'utility_reading', 'other') NOT NULL,
   entity_id BIGINT UNSIGNED NOT NULL,
   uploaded_by_user_id BIGINT UNSIGNED NULL,
   original_name VARCHAR(255) NOT NULL,
@@ -741,8 +730,8 @@ SELECT i.id AS invoice_id,
        i.due_date,
        i.status,
        COALESCE(items.total_amount, 0) AS total_amount,
-       COALESCE(paid.paid_amount, 0) AS paid_amount,
-       COALESCE(items.total_amount, 0) - COALESCE(paid.paid_amount, 0) AS balance_amount
+       COALESCE(paid.paid_amount, 0) - COALESCE(refunds.refunded_amount, 0) AS paid_amount,
+       COALESCE(items.total_amount, 0) - COALESCE(paid.paid_amount, 0) + COALESCE(refunds.refunded_amount, 0) AS balance_amount
 FROM invoices i
 LEFT JOIN (
   SELECT invoice_id, SUM(amount) AS total_amount
@@ -754,7 +743,14 @@ LEFT JOIN (
   FROM payments
   WHERE status = 'completed'
   GROUP BY invoice_id
-) paid ON paid.invoice_id = i.id;
+) paid ON paid.invoice_id = i.id
+
+LEFT JOIN (
+  SELECT p.invoice_id, SUM(pr.amount) AS refunded_amount
+  FROM payments p
+  JOIN payment_refunds pr ON pr.payment_id = p.id AND pr.status = 'completed'
+  GROUP BY p.invoice_id
+) refunds ON refunds.invoice_id = i.id;
 
 CREATE OR REPLACE VIEW v_room_occupancy AS
 SELECT b.id AS building_id,

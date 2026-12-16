@@ -19,6 +19,9 @@ public class InvoiceItem {
     @Column(name = "service_usage_id")
     private Long serviceUsageId;
 
+    @Transient
+    private Long utilityReadingId;
+
     @Column(nullable = false, length = 255)
     private String description;
 
@@ -39,6 +42,8 @@ public class InvoiceItem {
     public void setItemType(String itemType) { this.itemType = itemType; }
     public Long getServiceUsageId() { return serviceUsageId; }
     public void setServiceUsageId(Long serviceUsageId) { this.serviceUsageId = serviceUsageId; }
+    public Long getUtilityReadingId() { return utilityReadingId; }
+    public void setUtilityReadingId(Long utilityReadingId) { this.utilityReadingId = utilityReadingId; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public BigDecimal getQuantity() { return quantity; }

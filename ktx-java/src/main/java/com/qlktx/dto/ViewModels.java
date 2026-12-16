@@ -10,13 +10,23 @@ public class ViewModels {
 
     public static class DashboardViewModel {
         public boolean isStudent;
+        public boolean canManageRooms;
+        public boolean canReviewRegistrations;
+        public boolean canManageContracts;
+        public boolean canManageRepairs;
+        public boolean canSeePayments;
+        public boolean canManageUsers;
+        public boolean canManageRoles;
         public int pendingRegistrations;
         public int availableBeds;
         public int activeContracts;
+        public int currentResidents;
+        public int openRepairs;
         public BigDecimal outstanding = BigDecimal.ZERO;
         public String displayName = "";
         public List<StationViewModel> stations = new ArrayList<>();
         public List<DashboardTaskViewModel> tasks = new ArrayList<>();
+        public List<BuildingOccupancyStat> buildingStats = new ArrayList<>();
         public StudentRoomInfoViewModel studentRoom;
     }
 
@@ -85,6 +95,24 @@ public class ViewModels {
         public String description = "";
         public String countLabel = "";
         public String activeStation;
+        public boolean canManageRooms;
+        public boolean canManageBeds;
+        public boolean canManageContracts;
+        public boolean canViewResidentDetails;
+        public String filterQuery = "";
+        public String filterStatus = "";
+        public String filterBuilding = "";
+        public String filterFloor = "";
+        public String filterPriority = "";
+        public int page = 1;
+        public int pageCount = 1;
+        public int totalCount;
+        public List<SelectOptionViewModel> roomFilterBuildings = new ArrayList<>();
+        public List<SelectOptionViewModel> roomFilterFloors = new ArrayList<>();
+        public List<SelectOptionViewModel> filterStatusOptions = new ArrayList<>();
+        public List<SelectOptionViewModel> meterRoomOptions = new ArrayList<>();
+        public List<SelectOptionViewModel> meterServiceOptions = new ArrayList<>();
+        public List<SelectOptionViewModel> buildingOptions = new ArrayList<>();
         public List<StationViewModel> stations = new ArrayList<>();
         public List<String> columns = new ArrayList<>();
         public List<ModuleRowViewModel> rows = new ArrayList<>();
@@ -94,11 +122,13 @@ public class ViewModels {
         public List<RoomMatrixGroupViewModel> roomGroups = new ArrayList<>();
         public RegistrationStatsViewModel registrationStats;
         public List<RegistrationItemViewModel> registrations = new ArrayList<>();
+        public RegistrationItemViewModel myRegistration;
         public List<RegistrationAvailableBedOption> availableBedsList = new ArrayList<>();
         public AnalyticsReportViewModel analytics;
         public ContractStatsViewModel contractStats;
         public PaymentStatsViewModel paymentStats;
         public List<SelectOptionViewModel> systemRoles = new ArrayList<>();
+        public List<RolePermissionViewModel> rolePermissionRows = new ArrayList<>();
         public String currentResidentInfo;
         public boolean canRequestRoomTransfer;
         public boolean hasPendingRegistration;
@@ -144,6 +174,7 @@ public class ViewModels {
         public int totalRooms;
         public int capacity;
         public int occupants;
+        public int reserved;
         public int available;
         public double rate;
     }
@@ -180,6 +211,25 @@ public class ViewModels {
         public List<String> cells = new ArrayList<>();
         public String state = "";
         public List<RowActionViewModel> actions = new ArrayList<>();
+        public String detailLinkUrl;
+        public List<AssetChecklistItemViewModel> roomAssets = new ArrayList<>();
+        public BigDecimal depositBalance = BigDecimal.ZERO;
+        public String checkinBaseline;
+        public Integer assetQuantity;
+        public String assetCondition;
+        public String assetNote;
+        public Long meterRoomId;
+        public Long meterServiceId;
+        public String meterInstalledAt;
+        public String meterNote;
+        public String bedNumber;
+    }
+
+    public static class AssetChecklistItemViewModel {
+        public long id;
+        public String name = "";
+        public String assetTag;
+        public int quantity;
     }
 
     public static class RowActionViewModel {
@@ -220,9 +270,31 @@ public class ViewModels {
         }
     }
 
+    public static class RolePermissionViewModel {
+        public long roleId;
+        public String roleCode;
+        public String name;
+        public String description;
+        public List<PermissionGroupViewModel> groups = new ArrayList<>();
+    }
+
+    public static class PermissionGroupViewModel {
+        public String name;
+        public List<PermissionOptionViewModel> permissions = new ArrayList<>();
+        public PermissionGroupViewModel(String name) { this.name = name; }
+    }
+
+    public static class PermissionOptionViewModel {
+        public long id;
+        public String code;
+        public String name;
+        public boolean assigned;
+    }
+
     public static class RoomMatrixGroupViewModel {
         public String buildingName = "";
         public String buildingCode = "";
+        public boolean buildingActive = true;
         public List<FloorMatrixViewModel> floors = new ArrayList<>();
     }
 
@@ -233,10 +305,18 @@ public class ViewModels {
 
     public static class RoomCardViewModel {
         public long id;
+        public Long buildingId;
         public String roomNumber = "";
+        public Integer floorNumber;
         public String roomType = "";
         public int capacity;
         public int availableBeds;
+        public boolean buildingActive = true;
+        public boolean hasAssignedBeds;
+        public boolean canOpenRoom;
+        public boolean canCloseRoom;
+        public boolean canSetMaintenance;
+        public boolean canAddBed;
         public BigDecimal monthlyPrice = BigDecimal.ZERO;
         public String status = "";
         public String genderTarget = "Nam";
@@ -290,6 +370,8 @@ public class ViewModels {
         public long id;
         public String registrationCode = "";
         public long studentId;
+        public Long preferredBuildingId;
+        public String registrationType = "new_registration";
         public String studentName = "";
         public String studentCode = "";
         public String gender = "Nam";
@@ -301,6 +383,7 @@ public class ViewModels {
         public LocalDate endDate;
         public LocalDateTime submittedAt;
         public String status = "pending";
+        public boolean priorityVerified;
         public String note;
         public String priorityType;
         public String priorityTag = "Tiêu chuẩn";
@@ -312,6 +395,9 @@ public class ViewModels {
         public String floorPref;
         public String vehicleInfo;
         public String emergencyContact;
+        public String emergencyContactName;
+        public String emergencyContactPhone;
+        public String additionalNote = "";
         public String assignedBedInfo;
         public String reviewDecision;
         public String reviewComment;

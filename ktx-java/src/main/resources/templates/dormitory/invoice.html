@@ -47,7 +47,7 @@
                             </thead>
                             <tbody>
                             <tr th:each="it : ${items}">
-                                <td th:text="${it.description}">Mô tả</td>
+                                <td><span th:text="${it.description}">Mô tả</span><br th:if="${it.utilityReadingId != null && utilityPhotoReadingIds.contains(it.utilityReadingId)}"/><a th:if="${it.utilityReadingId != null && utilityPhotoReadingIds.contains(it.utilityReadingId)}" th:href="@{/Dormitory/DownloadUtilityReadingPhoto/{id}(id=${it.utilityReadingId})}" target="_blank" rel="noopener" class="small">Xem ảnh chốt công tơ</a></td>
                                 <td><span class="badge bg-light text-dark" th:text="${it.itemType}">type</span></td>
                                 <td class="text-end" th:text="${it.quantity}">1</td>
                                 <td class="text-end" th:text="${@ktxUtil.formatMoney(it.unitPrice)} + ' ₫'">0</td>

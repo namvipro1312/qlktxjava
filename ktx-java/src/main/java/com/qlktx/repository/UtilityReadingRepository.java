@@ -8,4 +8,5 @@ import java.util.Optional;
 public interface UtilityReadingRepository extends JpaRepository<UtilityReading, Long> {
     List<UtilityReading> findAllByOrderByReadingDateDesc();
     Optional<UtilityReading> findTopByMeterIdOrderByReadingDateDesc(Long meterId);
+    boolean existsByMeterId(Long meterId);
 }

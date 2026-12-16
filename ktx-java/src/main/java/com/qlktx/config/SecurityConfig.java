@@ -3,6 +3,7 @@ package com.qlktx.config;
 import com.qlktx.entity.LoginAttempt;
 import com.qlktx.repository.LoginAttemptRepository;
 import com.qlktx.repository.UserRepository;
+import com.qlktx.service.UserSessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +14,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -27,7 +30,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, UserSessionService sessions) throws Exception {
+        var savedRequestHandler = new SavedRequestAwareAuthenticationSuccessHandler();
+        savedRequestHandler.setDefaultTargetUrl("/Dormitory/Index");
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/css/**", "/js/**", "/favicon.ico", "/Account/Login", "/Account/Register", "/Account/Denied", "/Home/Error").permitAll()
@@ -36,18 +41,24 @@ public class SecurityConfig {
             .formLogin(form -> form
                 .loginPage("/Account/Login")
                 .loginProcessingUrl("/Account/Login")
-                .defaultSuccessUrl("/Dormitory/Index", true)
+                // Keep the originally requested local page (ReturnUrl) after login.
+                .successHandler((request, response, authentication) -> {
+                    sessions.createSession(authentication, request);
+                    savedRequestHandler.onAuthenticationSuccess(request, response, authentication);
+                })
                 .failureUrl("/Account/Login?error=true")
                 .permitAll()
             )
             .logout(logout -> logout
                 .logoutUrl("/Account/Logout")
+                .addLogoutHandler((request, response, authentication) -> sessions.revokeCurrentSession(request, authentication))
                 .logoutSuccessUrl("/Account/Login?logout=true")
                 .permitAll()
             )
             .exceptionHandling(ex -> ex
                 .accessDeniedPage("/Account/Denied")
             );
+        http.addFilterBefore(new SessionValidationFilter(sessions), AuthorizationFilter.class);
         return http.build();
     }
 

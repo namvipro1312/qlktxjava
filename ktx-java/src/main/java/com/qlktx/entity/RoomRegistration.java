@@ -31,6 +31,12 @@ public class RoomRegistration {
     @Column(name = "preferred_room_type", length = 80)
     private String preferredRoomType;
 
+    @Column(name = "registration_type", nullable = false, length = 30)
+    private String registrationType = "new_registration";
+
+    @Column(name = "priority_verified", nullable = false)
+    private boolean priorityVerified;
+
     @Column(name = "requested_start_date", nullable = false)
     private LocalDate requestedStartDate;
 
@@ -60,6 +66,10 @@ public class RoomRegistration {
     public void setPreferredBuilding(Building preferredBuilding) { this.preferredBuilding = preferredBuilding; }
     public String getPreferredRoomType() { return preferredRoomType; }
     public void setPreferredRoomType(String preferredRoomType) { this.preferredRoomType = preferredRoomType; }
+    public String getRegistrationType() { return registrationType; }
+    public void setRegistrationType(String registrationType) { this.registrationType = registrationType; }
+    public boolean isPriorityVerified() { return priorityVerified; }
+    public void setPriorityVerified(boolean priorityVerified) { this.priorityVerified = priorityVerified; }
     public LocalDate getRequestedStartDate() { return requestedStartDate; }
     public void setRequestedStartDate(LocalDate requestedStartDate) { this.requestedStartDate = requestedStartDate; }
     public LocalDate getRequestedEndDate() { return requestedEndDate; }

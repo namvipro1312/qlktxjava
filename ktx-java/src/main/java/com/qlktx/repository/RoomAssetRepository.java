@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface RoomAssetRepository extends JpaRepository<RoomAsset, Long> {
     List<RoomAsset> findAllByOrderByIdDesc();
+    List<RoomAsset> findByRoomIdOrderByIdAsc(Long roomId);
 }

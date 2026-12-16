@@ -40,9 +40,6 @@ public class UtilityReading {
     @Column(name = "recorded_by_user_id")
     private Long recordedByUserId;
 
-    @Column(name = "service_usage_id", unique = true)
-    private Long serviceUsageId;
-
     @Column(length = 500)
     private String note;
 
@@ -69,8 +66,6 @@ public class UtilityReading {
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     public Long getRecordedByUserId() { return recordedByUserId; }
     public void setRecordedByUserId(Long recordedByUserId) { this.recordedByUserId = recordedByUserId; }
-    public Long getServiceUsageId() { return serviceUsageId; }
-    public void setServiceUsageId(Long serviceUsageId) { this.serviceUsageId = serviceUsageId; }
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
     public LocalDateTime getCreatedAt() { return createdAt; }

@@ -1,92 +1,95 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: layout('Tổng quan', '', ~{::content})}">
+      th:replace="~{fragments/layout :: layout(pageTitle=${model.isStudent ? 'Tổng quan lưu trú' : 'Tổng quan điều hành ký túc xá'}, activeSection='', content=~{::content})}">
 <body>
 <div th:fragment="content">
-    <div class="row row-deck row-cards mb-4">
-        <div class="col-sm-6 col-lg-3" th:each="st : ${model.stations}">
-            <a th:href="@{/Dormitory/Workspace(section=${st.key})}" class="card card-sm text-decoration-none shadow-sm border-0">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-auto">
-                            <span class="avatar text-white rounded"
-                                  th:classappend="${st.color == 'red'} ? 'bg-red' : (${st.color == 'blue'} ? 'bg-blue' : (${st.color == 'amber'} ? 'bg-amber' : 'bg-green'))">
-                                <i class="ti ti-activity"></i>
-                            </span>
-                        </div>
-                        <div class="col">
-                            <div class="font-weight-medium fw-bold text-dark fs-3" th:text="${st.count}">0</div>
-                            <div class="text-muted fs-5" th:text="${st.label}">Mục</div>
-                        </div>
-                    </div>
-                </div>
+    <section th:if="${!model.isStudent}">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3">
+            <h2 class="page-title text-dark fw-bold mb-0">Tổng quan điều hành ký túc xá</h2>
+            <a th:if="${model.canReviewRegistrations}" class="btn btn-primary" th:href="@{/Dormitory/Workspace(section='registrations')}">
+                <i class="ti ti-arrow-right me-1"></i> Hàng chờ xét duyệt (<span th:text="${model.pendingRegistrations}">0</span>)
             </a>
         </div>
-    </div>
 
-    <div class="row g-3">
-        <!-- Thông tin phòng đang ở (Sinh viên) -->
-        <div class="col-lg-6" th:if="${model.isStudent && model.studentRoom != null}">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-header bg-primary text-white">
-                    <h3 class="card-title mb-0"><i class="ti ti-id-badge-2 me-2"></i> Thẻ nội trú &amp; Phòng đang ở</h3>
-                </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-3">
-                        <div>
-                            <h3 class="mb-1 fw-bold" th:text="${model.studentRoom.buildingName + ' · P.' + model.studentRoom.roomNumber}">Phòng</h3>
-                            <span class="badge bg-cyan-lt text-cyan fs-5" th:text="'Giường ' + ${model.studentRoom.bedNumber}">Giường</span>
-                            <span class="badge bg-light text-dark ms-1" th:text="${model.studentRoom.roomType}">Loại</span>
-                        </div>
-                        <div class="text-end">
-                            <div class="fw-bold text-primary fs-3" th:text="${@ktxUtil.formatMoney(model.studentRoom.monthlyPrice)} + ' ₫/tháng'">0 ₫</div>
-                            <small class="text-muted" th:text="'HĐ: ' + ${model.studentRoom.contractCode}">HĐ</small>
-                        </div>
-                    </div>
-                    <div class="row g-2 fs-5 mb-3">
-                        <div class="col-6"><span class="text-muted">Mã SV:</span> <strong th:text="${model.studentRoom.studentCode}"></strong></div>
-                        <div class="col-6"><span class="text-muted">Khoa:</span> <strong th:text="${model.studentRoom.faculty}"></strong></div>
-                        <div class="col-6"><span class="text-muted">Từ ngày:</span> <strong th:text="${model.studentRoom.startDate}"></strong></div>
-                        <div class="col-6"><span class="text-muted">Đến ngày:</span> <strong th:text="${model.studentRoom.endDate}"></strong></div>
-                    </div>
-                    <div class="p-2 bg-light rounded border fs-6 text-muted mb-3">
-                        <strong>Mã thẻ ra vào:</strong> <code th:text="${model.studentRoom.passCode}">PASS</code>
-                    </div>
-                    <div th:if="${!model.studentRoom.roommates.isEmpty()}">
-                        <h4 class="fs-5 fw-bold mb-2">Bạn cùng phòng</h4>
-                        <div class="list-group list-group-flush">
-                            <div class="list-group-item px-0 py-1 d-flex justify-content-between" th:each="rm : ${model.studentRoom.roommates}">
-                                <span th:text="${rm.fullName + ' (' + rm.studentCode + ')'}">Bạn</span>
-                                <span class="badge bg-secondary-lt" th:text="${rm.bedNumber}">G</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+        <div class="row row-cards g-3 mb-3">
+            <div class="col-6 col-xl" th:if="${model.canManageRooms}">
+                <a class="card card-sm shadow-none border h-100 text-decoration-none" th:href="@{/Dormitory/Workspace(section='rooms')}">
+                    <div class="card-body d-flex align-items-center gap-3"><span class="avatar bg-primary-lt text-primary"><i class="ti ti-bed"></i></span><div><div class="text-muted text-uppercase fs-6">Giường còn trống</div><strong class="h2 mb-0" th:text="${model.availableBeds}">0</strong> <small class="text-muted">chỗ</small></div></div>
+                </a>
+            </div>
+            <div class="col-6 col-xl" th:if="${model.canReviewRegistrations}">
+                <a class="card card-sm shadow-none border h-100 text-decoration-none" th:href="@{/Dormitory/Workspace(section='registrations')}">
+                    <div class="card-body d-flex align-items-center gap-3"><span class="avatar bg-warning-lt text-warning"><i class="ti ti-user-check"></i></span><div><div class="text-muted text-uppercase fs-6">Hồ sơ chờ duyệt</div><strong class="h2 mb-0" th:text="${model.pendingRegistrations}">0</strong> <small class="text-muted">đơn</small></div></div>
+                </a>
+            </div>
+            <div class="col-6 col-xl" th:if="${model.canManageContracts}">
+                <a class="card card-sm shadow-none border h-100 text-decoration-none" th:href="@{/Dormitory/Workspace(section='contracts')}">
+                    <div class="card-body d-flex align-items-center gap-3"><span class="avatar bg-success-lt text-success"><i class="ti ti-home-check"></i></span><div><div class="text-muted text-uppercase fs-6">Sinh viên đang lưu trú</div><strong class="h2 mb-0" th:text="${model.currentResidents}">0</strong> <small class="text-muted">người</small></div></div>
+                </a>
+            </div>
+            <div class="col-6 col-xl" th:if="${model.canManageRepairs}">
+                <a class="card card-sm shadow-none border h-100 text-decoration-none" th:href="@{/Dormitory/Workspace(section='repairs')}">
+                    <div class="card-body d-flex align-items-center gap-3"><span class="avatar bg-warning-lt text-warning"><i class="ti ti-tool"></i></span><div><div class="text-muted text-uppercase fs-6">Yêu cầu sửa chữa mở</div><strong class="h2 mb-0" th:text="${model.openRepairs}">0</strong> <small class="text-muted">yêu cầu</small></div></div>
+                </a>
+            </div>
+            <div class="col-6 col-xl" th:if="${model.canSeePayments}">
+                <a class="card card-sm shadow-none border h-100 text-decoration-none" th:href="@{/Dormitory/Workspace(section='payments')}">
+                    <div class="card-body d-flex align-items-center gap-3"><span class="avatar bg-danger-lt text-danger"><i class="ti ti-receipt-2"></i></span><div><div class="text-muted text-uppercase fs-6">Số dư hóa đơn</div><strong class="h2 mb-0" th:text="${@ktxUtil.formatMoney(model.outstanding)}">0</strong> <small class="text-muted">₫</small></div></div>
+                </a>
             </div>
         </div>
 
-        <!-- Danh sách công việc / tác vụ -->
-        <div th:class="${model.isStudent && model.studentRoom != null} ? 'col-lg-6' : 'col-12'">
-            <div class="card shadow-sm border-0 h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h3 class="card-title mb-0"><i class="ti ti-list-check me-2 text-primary"></i> Việc cần theo dõi</h3>
-                    <span class="badge bg-primary-lt" th:text="'Giường trống: ' + ${model.availableBeds}">0</span>
+        <div class="card card-sm shadow-none border mb-3" th:if="${model.canManageUsers || model.canManageRoles}">
+            <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2"><strong>Quản lý truy cập</strong><div class="btn-list">
+                <a th:if="${model.canManageUsers}" class="btn btn-sm btn-outline-secondary" th:href="@{/Dormitory/Workspace(section='users',station='staff')}">Tài khoản</a>
+                <a th:if="${model.canManageRoles}" class="btn btn-sm btn-outline-secondary" th:href="@{/Dormitory/Workspace(section='users',station='roles')}">Vai trò &amp; quyền</a>
+            </div></div>
+        </div>
+
+        <div class="card shadow-sm border-0 mb-3" th:if="${!model.stations.isEmpty()}">
+            <div class="card-header bg-white py-2"><h3 class="card-title fs-4 mb-0 fw-bold"><i class="ti ti-route text-primary me-2"></i>Luồng công tác nội trú</h3></div>
+            <div class="card-body py-3"><div class="row g-2">
+                <div class="col-6 col-md-3" th:each="st : ${model.stations}"><a class="card card-sm card-link shadow-none border bg-light text-decoration-none p-2 text-center h-100" th:href="@{/Dormitory/Workspace(section=${st.key},station=${st.key})}"><div class="text-muted fs-6" th:text="${st.label}">Mục</div><div class="fs-3 fw-bold text-primary" th:text="${#numbers.formatInteger(st.count,2)}">00</div></a></div>
+            </div></div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3"><h3 class="card-title fw-bold mb-0"><i class="ti ti-list-check text-primary me-2"></i>Hàng chờ cần xử lý trong hôm nay</h3><a class="btn btn-sm btn-outline-primary" th:if="${model.canReviewRegistrations}" th:href="@{/Dormitory/Workspace(section='registrations')}">Mở khu vực <i class="ti ti-arrow-right ms-1"></i></a></div>
+                    <div class="table-responsive"><table class="table table-vcenter card-table table-hover"><thead><tr><th>Việc cần làm</th><th>Chi tiết</th><th>Trạng thái</th></tr></thead><tbody>
+                        <tr th:each="t : ${model.tasks}"><td><a class="fw-semibold text-dark text-decoration-none" th:href="${t.href}" th:text="${t.title}">Việc</a></td><td class="text-muted" th:text="${t.detail}">Chi tiết</td><td><span class="badge bg-warning-lt text-warning" th:text="${t.state}">Trạng thái</span></td></tr>
+                        <tr th:if="${model.tasks.isEmpty()}"><td colspan="3" class="text-center text-muted py-4">Không có việc cần xử lý.</td></tr>
+                    </tbody></table></div>
                 </div>
-                <div class="list-group list-group-flush">
-                    <a th:each="t : ${model.tasks}" th:href="${t.href}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                        <div>
-                            <div class="fw-semibold text-dark" th:text="${t.title}">Tiêu đề</div>
-                            <div class="text-muted fs-5" th:text="${t.detail}">Chi tiết</div>
-                        </div>
-                        <span class="badge bg-azure-lt text-azure" th:text="${t.state}">Trạng thái</span>
-                    </a>
-                    <div th:if="${model.tasks.isEmpty()}" class="list-group-item text-muted text-center py-4">
-                        Không có tác vụ nào đang chờ xử lý.
-                    </div>
+
+                <div class="card shadow-sm border-0 mb-4" th:if="${model.canManageRooms}">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3"><div><h3 class="card-title fw-bold mb-0"><i class="ti ti-building text-primary me-2"></i>Công suất các tòa nhà ký túc xá</h3><p class="text-muted mb-0">Theo dõi số lượng phòng và tỷ lệ lấp đầy giường theo từng tòa.</p></div><a class="btn btn-sm btn-outline-primary" th:href="@{/Dormitory/Workspace(section='rooms')}">Quản lý tòa nhà <i class="ti ti-arrow-right ms-1"></i></a></div>
+                    <div class="card-body"><div class="row g-3">
+                        <div class="col-md-6" th:each="b,iter : ${model.buildingStats}"><div class="p-3 border rounded bg-light h-100"><div class="d-flex justify-content-between align-items-center mb-2"><div><span class="badge text-white me-1" th:classappend="${iter.index % 2 == 0 ? 'bg-blue' : 'bg-teal'}" th:text="'TÒA ' + ${b.buildingCode}">TÒA A</span><strong class="fs-4 text-dark" th:text="${b.buildingName}">Tên tòa</strong></div><span class="badge bg-blue-lt fw-bold" th:text="${#numbers.formatDecimal(b.rate,1,0)} + '% lấp đầy'">0%</span></div><div class="progress progress-sm mb-3" style="height:8px"><div class="progress-bar bg-primary" role="progressbar" th:style="'width:' + ${b.rate} + '%'"></div></div><div class="row text-center g-2 pt-1 border-top"><div class="col-3"><div class="text-muted fs-6">Phòng</div><strong th:text="${b.totalRooms}">0</strong></div><div class="col-3"><div class="text-muted fs-6">Tổng chỗ</div><strong th:text="${b.capacity}">0</strong></div><div class="col-3"><div class="text-muted fs-6">Đang ở</div><strong class="text-primary" th:text="${b.occupants}">0</strong></div><div class="col-3"><div class="text-muted fs-6">Còn trống</div><strong class="text-success" th:text="${b.available}">0</strong></div></div></div></div>
+                        <div class="col-12 text-muted" th:if="${model.buildingStats.isEmpty()}">Chưa có dữ liệu tòa nhà.</div>
+                    </div></div>
                 </div>
             </div>
+            <div class="col-lg-4">
+                <div class="card shadow-sm border-0 mb-4"><div class="card-header bg-white py-3"><h3 class="card-title fw-bold mb-0"><i class="ti ti-bolt text-warning me-2"></i>Thao tác nghiệp vụ nhanh</h3></div><div class="list-group list-group-flush">
+                    <a class="list-group-item list-group-item-action" th:if="${model.canManageRooms}" th:href="@{/Dormitory/Workspace(section='rooms')}"><strong>Thêm phòng / chỗ ở mới</strong><div class="text-muted">Thiết lập mã phòng, tòa, sức chứa</div></a>
+                    <a class="list-group-item list-group-item-action" th:if="${model.canSeePayments}" th:href="@{/Dormitory/Workspace(section='payments')}"><strong>Lập hóa đơn định kỳ</strong><div class="text-muted">Tính tiền phòng và dịch vụ tháng</div></a>
+                    <a class="list-group-item list-group-item-action" th:if="${model.canManageRooms}" th:href="@{/Dormitory/Workspace(section='utilities')}"><strong>Ghi chỉ số điện nước</strong><div class="text-muted">Tự động phân bổ sản lượng theo phòng</div></a>
+                    <a class="list-group-item list-group-item-action" th:if="${model.canManageRepairs}" th:href="@{/Dormitory/Workspace(section='violations')}"><strong>Lập biên bản vi phạm</strong><div class="text-muted">Gắn khoản phạt và thông báo nội bộ</div></a>
+                </div></div>
+                <div class="card shadow-sm border-0"><div class="card-header bg-white py-3"><h3 class="card-title fw-bold mb-0"><i class="ti ti-info-circle text-info me-2"></i>Hỗ trợ &amp; Thông tin KTX</h3></div><div class="card-body"><div class="mb-3"><div class="text-muted">Hotline Ban Quản lý (24/7):</div><strong class="fs-4 text-primary"><i class="ti ti-phone me-1"></i>(024) 3869 1234</strong></div><div class="mb-3"><div class="text-muted">Thời gian mở cổng nội trú:</div><strong>05:30 — 23:00 hàng ngày</strong></div><div class="p-2 rounded bg-light border text-muted">Sinh viên cần báo sự cố điện, nước hoặc thiết bị hư hỏng tại mục <strong>Báo hỏng &amp; Sửa chữa</strong>.</div></div></div>
+            </div>
         </div>
-    </div>
+    </section>
+
+    <section th:if="${model.isStudent}">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><h2 class="page-title text-dark fw-bold mb-0">Tổng quan lưu trú</h2><a class="btn btn-primary" th:href="@{/Dormitory/Workspace(section='registrations')}">Đăng ký phòng</a></div>
+        <div class="row row-cards g-3 mb-4"><div class="col-6 col-lg-3" th:each="st : ${model.stations}"><a class="card card-sm shadow-none border h-100 text-decoration-none" th:href="@{/Dormitory/Workspace(section=${st.key})}"><div class="card-body"><div class="text-muted" th:text="${st.label}">Mục</div><div class="h2 mb-0" th:text="${st.count}">0</div></div></a></div></div>
+        <div class="row g-4"><div class="col-lg-6" th:if="${model.studentRoom != null}"><div class="card shadow-sm border-0"><div class="card-header bg-primary text-white"><h3 class="card-title mb-0">Thẻ nội trú &amp; Phòng đang ở</h3></div><div class="card-body"><h3 th:text="${model.studentRoom.buildingName + ' · P.' + model.studentRoom.roomNumber}">Phòng</h3><p>Giường <strong th:text="${model.studentRoom.bedNumber}">G</strong> · <span th:text="${model.studentRoom.roomType}">Loại</span></p><p>Đơn giá: <strong th:text="${@ktxUtil.formatMoney(model.studentRoom.monthlyPrice) + ' ₫/tháng'}">0 ₫</strong></p><p>Mã SV: <strong th:text="${model.studentRoom.studentCode}"></strong> · Khoa: <strong th:text="${model.studentRoom.faculty}"></strong></p><p>Thời hạn: <strong th:text="${model.studentRoom.startDate + ' — ' + model.studentRoom.endDate}"></strong></p><h4>Bạn cùng phòng</h4><div class="list-group"><div class="list-group-item d-flex justify-content-between" th:each="rm : ${model.studentRoom.roommates}"><span th:text="${rm.fullName + ' (' + rm.studentCode + ')'}">Bạn</span><span class="badge bg-secondary-lt" th:text="${rm.bedNumber}">Giường</span></div><div class="text-muted" th:if="${model.studentRoom.roommates.isEmpty()}">Chưa có bạn cùng phòng.</div></div></div></div></div>
+            <div th:class="${model.studentRoom != null} ? 'col-lg-6' : 'col-12'"><div class="card shadow-sm border-0"><div class="card-header"><h3 class="card-title mb-0">Yêu cầu &amp; Công việc của bạn</h3></div><div class="table-responsive"><table class="table table-vcenter card-table"><thead><tr><th>Việc cần làm</th><th>Chi tiết</th><th>Trạng thái</th></tr></thead><tbody><tr th:each="t : ${model.tasks}"><td><a th:href="${t.href}" th:text="${t.title}">Yêu cầu</a></td><td th:text="${t.detail}">Chi tiết</td><td th:text="${t.state}">Trạng thái</td></tr><tr th:if="${model.tasks.isEmpty()}"><td colspan="3" class="text-center text-muted">Bạn không có yêu cầu nào tồn đọng.</td></tr></tbody></table></div></div></div>
+        </div>
+    </section>
 </div>
 </body>
 </html>

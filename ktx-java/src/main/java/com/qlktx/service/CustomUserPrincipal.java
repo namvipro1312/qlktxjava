@@ -27,4 +27,9 @@ public class CustomUserPrincipal extends User {
     public boolean isStudent() {
         return getAuthorities().stream().anyMatch(a -> "ROLE_student".equals(a.getAuthority()));
     }
+
+    public boolean hasPermission(String permission) {
+        String authority = "PERM_" + permission;
+        return getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
+    }
 }

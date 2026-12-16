@@ -177,56 +177,36 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     private User ensureUser(String username, String email, String fullName, String password,
                             String roleCode, String gender, String faculty, Integer courseYear, String phone) {
-        Role role = roleRepo.findByCode(roleCode).orElseThrow();
-        var existingOpt = userRepo.findByUsername(username);
-        if (existingOpt.isPresent()) {
-            User u = existingOpt.get();
-            if (u.getPasswordHash() == null || !u.getPasswordHash().startsWith("$2")) {
-                u.setPasswordHash(passwordEncoder.encode(password));
-                u.setActive(true);
-                u = userRepo.save(u);
-            }
-            if (userRoleRepo.findByUserId(u.getId()).isEmpty()) {
-                UserRole ur = new UserRole();
-                ur.setUserId(u.getId());
-                ur.setRoleId(role.getId());
-                ur.setAssignedAt(LocalDateTime.now());
-                userRoleRepo.save(ur);
+        return userRepo.findByUsername(username).orElseGet(() -> {
+            User u = new User();
+            u.setUsername(username);
+            u.setEmail(email);
+            u.setFullName(fullName);
+            u.setPhone(phone);
+            u.setPasswordHash(passwordEncoder.encode(password));
+            u.setActive(true);
+            u = userRepo.save(u);
+
+            Role role = roleRepo.findByCode(roleCode).orElseThrow();
+            UserRole ur = new UserRole();
+            ur.setUserId(u.getId());
+            ur.setRoleId(role.getId());
+            ur.setAssignedAt(LocalDateTime.now());
+            userRoleRepo.save(ur);
+
+            if ("student".equals(roleCode) && studentRepo.findByUserId(u.getId()).isEmpty()) {
+                Student s = new Student();
+                s.setUserId(u.getId());
+                s.setStudentCode("SV" + String.format("%05d", u.getId()));
+                s.setGender(gender != null ? gender : "male");
+                s.setFaculty(faculty != null ? faculty : "Công nghệ thông tin");
+                s.setCourseYear(courseYear != null ? courseYear : 2);
+                s.setEmergencyContactName("Phụ huynh " + fullName);
+                s.setEmergencyContactPhone("0988" + String.format("%06d", u.getId()));
+                studentRepo.save(s);
             }
             return u;
-        }
-
-        User u = new User();
-        u.setUsername(username);
-        u.setEmail(email != null && !userRepo.existsByEmail(email) ? email : null);
-        u.setFullName(fullName);
-        u.setPhone(phone);
-        u.setPasswordHash(passwordEncoder.encode(password));
-        u.setActive(true);
-        u = userRepo.save(u);
-
-        UserRole ur = new UserRole();
-        ur.setUserId(u.getId());
-        ur.setRoleId(role.getId());
-        ur.setAssignedAt(LocalDateTime.now());
-        userRoleRepo.save(ur);
-
-        if ("student".equals(roleCode) && studentRepo.findByUserId(u.getId()).isEmpty()) {
-            String code = "SV" + String.format("%05d", u.getId());
-            if (studentRepo.findByStudentCode(code).isPresent()) {
-                code = "SV" + u.getId() + "_" + System.currentTimeMillis() % 1000;
-            }
-            Student s = new Student();
-            s.setUserId(u.getId());
-            s.setStudentCode(code);
-            s.setGender(gender != null ? gender : "male");
-            s.setFaculty(faculty != null ? faculty : "Công nghệ thông tin");
-            s.setCourseYear(courseYear != null ? courseYear : 2);
-            s.setEmergencyContactName("Phụ huynh " + fullName);
-            s.setEmergencyContactPhone("0988" + String.format("%06d", u.getId()));
-            studentRepo.save(s);
-        }
-        return u;
+        });
     }
 
     private void saveAssetType(String code, String name, String desc) {
