@@ -3646,31 +3646,6 @@ public class DormitoryService {
                         "billing", "contract", id);
                 return "Đã gia hạn hợp đồng " + c.getContractCode() + " đến " + newEnd;
             }
-            case "building-delete" -> {
-                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
-                boolean hasRooms = roomRepo.findAll().stream().anyMatch(r -> r.getBuildingId().equals(id));
-                if (hasRooms) {
-                    throw new IllegalStateException("Không thể xóa tòa nhà đang có phòng. Hãy xóa các phòng trống trước.");
-                }
-                buildingRepo.deleteById(id);
-                return "Đã xóa tòa nhà thành công (mã tòa gợi ý sẽ tự động giảm).";
-            }
-            case "room-delete" -> {
-                if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
-                Room r = roomRepo.findById(id).orElseThrow();
-                boolean hasOccupied = r.getBeds().stream().anyMatch(b -> "occupied".equals(b.getStatus()));
-                if (hasOccupied) {
-                    throw new IllegalStateException("Không thể xóa phòng đang có sinh viên lưu trú.");
-                }
-                Set<Long> bedIds = r.getBeds().stream().map(Bed::getId).collect(Collectors.toSet());
-                boolean hasContract = contractRepo.findAll().stream().anyMatch(c -> bedIds.contains(c.getBedId()));
-                if (hasContract) {
-                    throw new IllegalStateException("Không thể xóa phòng đã có lịch sử hợp đồng lưu trú.");
-                }
-                bedRepo.deleteAll(r.getBeds());
-                roomRepo.delete(r);
-                return "Đã xóa phòng " + r.getRoomNumber() + " (mã phòng gợi ý sẽ tự động cập nhật).";
-            }
             case "service-delete" -> {
                 if (!isAdmin) throw new AccessDeniedException("Không có quyền.");
                 boolean inSub = subscriptionRepo.findAll().stream().anyMatch(s -> s.getServiceId().equals(id));
